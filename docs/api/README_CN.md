@@ -17,6 +17,9 @@ CFRP 公开实验数据的下载校验、标准化、质量报告与分组折见
 整类材料留出、逐行 LOOCV、完全去重敏感性和重复泄漏标记见
 [CFRP 验证协议审计 API](EXPERIMENTAL_VALIDATION_API_CN.md)。
 
+外层按材料留出、内层按材料调参、MLP 对比和完整选参证据见
+[CFRP 嵌套模型选择 API](EXPERIMENTAL_NESTED_MODELS_API_CN.md)。
+
 ## 生成自动 API 清单
 
 ```powershell
@@ -44,6 +47,7 @@ docs/api/API_INVENTORY_CN.md
 9. 再读 `material_ai_workbench.experimental_datasets`：公开数据来源治理与防泄漏划分。
 10. 最后读 `material_ai_workbench.experimental_baselines`：固定折训练、分组评估和模型落盘。
 11. 再读 `material_ai_workbench.experimental_validation`：验证协议对照和重复样本敏感性。
+12. 最后读 `material_ai_workbench.experimental_nested_models`：严格嵌套选参、MLP 和外层 OOF 比较。
 
 ## API 稳定性约定
 

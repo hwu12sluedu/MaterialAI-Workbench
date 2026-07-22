@@ -107,6 +107,12 @@ conda run -n pylabfea materialai-cfrp-baseline
 conda run -n pylabfea materialai-cfrp-validation-audit
 ```
 
+在严格外层材料留出、内层材料分组调参下比较传统模型与 MLP：
+
+```powershell
+conda run -n pylabfea materialai-cfrp-nested-models
+```
+
 本机验证：
 
 ```powershell
@@ -132,6 +138,7 @@ python -m build
 - [CFRP 公开实验数据：受控导入与可信划分](docs/learning/CFRP_EXPERIMENTAL_DATASET_CN.md)
 - [CFRP 分组基线：从真实数据到可信代理模型](docs/learning/CFRP_GROUPED_BASELINES_CN.md)
 - [CFRP 验证协议与重复样本审计](docs/learning/CFRP_VALIDATION_AUDIT_CN.md)
+- [CFRP 严格嵌套调参与神经网络对比](docs/learning/CFRP_NESTED_MLP_CN.md)
 - [pyLabFEA Notebook 与源码精读](docs/learning/PYLABFEA_NOTEBOOK_SOURCE_WALKTHROUGH_CN.md)
 - [从 pyLabFEA 到有限元深度学习](docs/learning/PYLABFEA_TO_FE_DEEP_LEARNING_TUTORIAL_CN.md)
 - [API 使用文档](docs/api/README_CN.md)

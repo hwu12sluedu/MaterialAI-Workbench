@@ -24,7 +24,11 @@ from material_ai_workbench.experimental_datasets import (
     prepare_cfrp_experimental_dataset,
 )
 from material_ai_workbench.experimental_validation import run_cfrp_validation_audit
+from material_ai_workbench.experimental_nested_models import train_cfrp_nested_models
 from material_ai_workbench.run_experimental_baselines import main as baseline_cli_main
+from material_ai_workbench.run_experimental_nested_models import (
+    main as nested_models_cli_main,
+)
 from material_ai_workbench.run_experimental_validation import (
     main as validation_audit_cli_main,
 )
@@ -396,6 +400,186 @@ def test_validation_audit_cli_emits_structured_success_and_error(
 
     exit_code = validation_audit_cli_main(
         ["--dataset-dir", str(tmp_path / "missing"), "--model", "mean"]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert captured.out == ""
+    assert json.loads(captured.err)["status"] == "error"
+
+
+def test_nested_models_write_selection_evidence_mlp_and_outer_oof(
+    tmp_path: Path,
+) -> None:
+    dataset_dir = _prepare_dataset(tmp_path / "source")
+    run = train_cfrp_nested_models(
+        dataset_dir,
+        output_root=tmp_path / "nested_runs",
+        targets=("flexural_strength_mpa",),
+        families=("mean", "ridge", "mlp"),
+        search_profile="smoke",
+        random_state=7,
+        rf_estimators=10,
+        mlp_max_iter=150,
+    )
+
+    assert run.manifest_json.exists()
+    assert run.summary_json.exists()
+    assert run.comparison_csv.exists()
+    assert run.fold_metrics_csv.exists()
+    assert run.predictions_csv.exists()
+    assert run.inner_search_csv.exists()
+    assert run.report_md.exists()
+    assert len(run.figure_paths) == 2
+    assert all(path.stat().st_size > 0 for path in run.figure_paths)
+    assert len(run.model_paths) == 3
+
+    predictions = _read_csv(run.predictions_csv)
+    assert len(predictions) == 62 * 3
+    identities = Counter((row["family"], row["sample_id"]) for row in predictions)
+    assert set(identities.values()) == {1}
+    assert all(int(row["calibration_sample_count"]) > 0 for row in predictions)
+    assert all(row["selected_candidate_id"] for row in predictions)
+
+    comparison = _read_csv(run.comparison_csv)
+    assert len(comparison) == 3
+    assert {row["family"] for row in comparison} == {"mean", "ridge", "mlp"}
+    assert {row["rank_by_mae"] for row in comparison} == {"1", "2", "3"}
+    assert all(int(row["selected_inner_fit_warning_count"]) >= 0 for row in comparison)
+    assert all(int(row["outer_fit_warning_count"]) >= 0 for row in comparison)
+    assert all(int(row["full_data_inner_fit_warning_count"]) >= 0 for row in comparison)
+
+    search = _read_csv(run.inner_search_csv)
+    assert len(search) == 50
+    selected = [row for row in search if row["selected"] == "True"]
+    assert len(selected) == 30
+    assert {row["scope"] for row in search} == {"outer_fold", "full_data"}
+    type_one_mlp = [
+        row
+        for row in search
+        if row["outer_fold_id"] == "holdout_type_01" and row["family"] == "mlp"
+    ]
+    assert len(type_one_mlp) == 2
+    assert {row["inner_group_count"] for row in type_one_mlp} == {"8"}
+
+    mlp_model_path = next(path for path in run.model_paths if path.name == "mlp.pkl")
+    with mlp_model_path.open("rb") as handle:
+        model_bundle = pickle.load(handle)
+    assert model_bundle["family"] == "mlp"
+    assert model_bundle["feature_columns"] == [
+        "cnt_volume_fraction",
+        "interlayer_volume_fraction",
+        "glass_transition_temperature_c",
+        "manufacturing_pressure_psi",
+    ]
+    assert model_bundle["prediction_interval_half_width"] > 0
+
+    model_card = json.loads(
+        (run.run_dir / "model_cards" / "flexural_strength_mpa" / "mlp.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert model_card["selected_inner_fit_warning_count"] >= 0
+    assert model_card["outer_fit_warning_count"] >= 0
+    assert model_card["full_data_inner_fit_warning_count"] >= 0
+
+    manifest = json.loads(run.manifest_json.read_text(encoding="utf-8"))
+    artifact_paths = {entry["path"] for entry in manifest["artifacts"]}
+    assert "inner_search.csv" in artifact_paths
+    assert "models/flexural_strength_mpa/mlp.pkl" in artifact_paths
+    assert manifest["evaluation"]["outer_test_used_for_selection"] is False
+
+
+def test_nested_mlp_outer_truth_never_changes_selection_prediction_or_interval(
+    tmp_path: Path,
+) -> None:
+    original_dir = _prepare_dataset(tmp_path / "source")
+    changed_dir = tmp_path / "changed_dataset"
+    shutil.copytree(original_dir, changed_dir)
+
+    original_run = train_cfrp_nested_models(
+        original_dir,
+        output_root=tmp_path / "original_runs",
+        targets=("flexural_strength_mpa",),
+        families=("mlp",),
+        search_profile="smoke",
+        random_state=11,
+        rf_estimators=10,
+        mlp_max_iter=150,
+    )
+
+    normalized = changed_dir / "derived" / "cfrp_experimental_normalized.csv"
+    rows = _read_csv(normalized)
+    fieldnames = list(rows[0])
+    for row in rows:
+        if row["material_type_id"] == "1":
+            row["flexural_strength_mpa"] = str(
+                float(row["flexural_strength_mpa"]) + 10000.0
+            )
+    with normalized.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+    _refresh_manifest_artifact(changed_dir, "normalized_csv")
+
+    changed_run = train_cfrp_nested_models(
+        changed_dir,
+        output_root=tmp_path / "changed_runs",
+        targets=("flexural_strength_mpa",),
+        families=("mlp",),
+        search_profile="smoke",
+        random_state=11,
+        rf_estimators=10,
+        mlp_max_iter=150,
+    )
+
+    def held_out_type_one(path: Path) -> dict[str, tuple[str, float, float, float]]:
+        return {
+            row["sample_id"]: (
+                row["selected_candidate_id"],
+                float(row["prediction"]),
+                float(row["prediction_lower"]),
+                float(row["prediction_upper"]),
+            )
+            for row in _read_csv(path)
+            if row["fold_id"] == "holdout_type_01"
+        }
+
+    assert held_out_type_one(original_run.predictions_csv) == held_out_type_one(
+        changed_run.predictions_csv
+    )
+
+
+def test_nested_models_cli_emits_structured_success_and_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dataset_dir = _prepare_dataset(tmp_path / "source")
+    exit_code = nested_models_cli_main(
+        [
+            "--dataset-dir",
+            str(dataset_dir),
+            "--output-root",
+            str(tmp_path / "nested_runs"),
+            "--target",
+            "flexural_strength_mpa",
+            "--family",
+            "mean",
+            "--search-profile",
+            "smoke",
+            "--rf-estimators",
+            "10",
+            "--mlp-max-iter",
+            "150",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert captured.err == ""
+    payload = json.loads(captured.out)
+    assert payload["status"] == "completed_with_warnings"
+    assert payload["best_families_by_outer_mae"] == {"flexural_strength_mpa": "mean"}
+
+    exit_code = nested_models_cli_main(
+        ["--dataset-dir", str(tmp_path / "missing"), "--family", "mean"]
     )
     captured = capsys.readouterr()
     assert exit_code == 2

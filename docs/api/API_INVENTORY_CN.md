@@ -4,9 +4,9 @@
 
 ## 统计
 
-- 模块数：56
-- 顶层公开函数：242
-- 公开类：63
+- 模块数：58
+- 顶层公开函数：246
+- 公开类：65
 - 公开类方法：89
 
 ## 使用方式
@@ -770,6 +770,31 @@ conda run -n pylabfea python tools/generate_api_inventory.py
 - 行号：202
 
 
+## `material_ai_workbench.experimental_nested_models`
+
+- 文件：`material_ai_workbench/experimental_nested_models.py`
+- 模块说明：Nested material-group model selection for the governed CFRP dataset.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `train_cfrp_nested_models(dataset_dir: Path \| str = DEFAULT_DATASET_DIR, *, output_root: Path \| str = DEFAULT_OUTPUT_ROOT, targets: Sequence[str] \| None = None, families: Sequence[str] = DEFAULT_FAMILIES, search_profile: str = 'standard', random_state: int = 42, interval_coverage: float = 0.9, rf_estimators: int = 100, mlp_max_iter: int = 1500)` | 94 | Tune model families without exposing an outer material type. |
+| `build_search_spaces(profile: str, *, rf_estimators: int, mlp_max_iter: int)` | 487 | Build deterministic candidate grids for production or smoke runs. |
+
+### 类与方法
+
+#### `HyperparameterCandidate`
+
+- 行号：69
+- 说明：One deterministic candidate in a family-specific search space.
+
+#### `NestedModelRun`
+
+- 行号：78
+- 说明：Artifacts produced by one nested grouped CFRP experiment.
+
+
 ## `material_ai_workbench.experimental_validation`
 
 - 文件：`material_ai_workbench/experimental_validation.py`
@@ -1130,6 +1155,18 @@ conda run -n pylabfea python tools/generate_api_inventory.py
 |---|---:|---|
 | `build_parser()` | 18 | Build the command-line parser. |
 | `main(argv: Sequence[str] \| None = None)` | 46 | Prepare the dataset and emit a machine-readable result. |
+
+## `material_ai_workbench.run_experimental_nested_models`
+
+- 文件：`material_ai_workbench/run_experimental_nested_models.py`
+- 模块说明：Run leakage-resistant nested CFRP model selection including an MLP.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `build_parser()` | 21 | Build the command-line parser. |
+| `main(argv: Sequence[str] \| None = None)` | 63 | Run the nested experiment and emit a machine-readable result. |
 
 ## `material_ai_workbench.run_experimental_validation`
 

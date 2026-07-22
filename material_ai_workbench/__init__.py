@@ -26,6 +26,7 @@ from .experimental_validation import (
     ExperimentalValidationAudit,
     run_cfrp_validation_audit,
 )
+from .experimental_nested_models import NestedModelRun, train_cfrp_nested_models
 from .pipeline import WorkbenchConfig, WorkbenchResult, run_material_workbench
 from .job_queue import JobQueue, QueuedJob
 from .multi_fidelity import MultiFidelityResult, train_multi_fidelity
@@ -42,6 +43,7 @@ __all__ = [
     "ExperimentalDatasetResult",
     "ExperimentalBaselineRun",
     "ExperimentalValidationAudit",
+    "NestedModelRun",
     "WorkbenchConfig",
     "WorkbenchResult",
     "JobQueue",
@@ -53,6 +55,7 @@ __all__ = [
     "prepare_cfrp_experimental_dataset",
     "train_cfrp_grouped_baselines",
     "run_cfrp_validation_audit",
+    "train_cfrp_nested_models",
     "run_composite_batch_plan",
     "train_composite_surrogate",
     "run_composite_plate_workflow",

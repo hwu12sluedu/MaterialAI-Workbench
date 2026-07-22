@@ -11,6 +11,9 @@
 - `materialai-cfrp-baseline` CLI and a documented `baseline_completed` benchmark status that does not overstate paper reproduction.
 - Validation-protocol audit comparing material-group holdout and row LOOCV on raw and exactly deduplicated CFRP views, with per-sample duplicate-leakage evidence.
 - `materialai-cfrp-validation-audit` CLI, protocol-sensitivity figures, Chinese report and learning/API documentation.
+- Leakage-resistant nested material-group hyperparameter selection for Mean, Ridge, Random Forest, SVR and MLP, including complete candidate evidence, outer OOF metrics and calibrated intervals.
+- `materialai-cfrp-nested-models` CLI plus Chinese source-learning and API documentation with honest small-data neural-network results.
+- Convergence-warning evidence across selected inner fits, outer retraining and full-data models so unstable MLP fits cannot pass silently into deployment.
 
 ### Changed
 
