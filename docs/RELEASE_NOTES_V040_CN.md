@@ -12,18 +12,16 @@ Windows x64 便携版：
 
 ```text
 MaterialAI-Workbench-Windows-x64-v0.4.0.zip
+MaterialAI-Workbench-Windows-x64-v0.4.0.zip.sha256
 ```
 
-SHA256：
-
-```text
-ed604bd3973fdddaedfe02a8ce01d9eef84170525fc171f2a427050e3bb2db4c
-```
-
-PowerShell 校验：
+两个文件应从同一个 GitHub Release 下载，并以该 Release 附带的 `.sha256`
+文件为准。PowerShell 校验：
 
 ```powershell
-(Get-FileHash .\MaterialAI-Workbench-Windows-x64-v0.4.0.zip -Algorithm SHA256).Hash
+$actual = (Get-FileHash .\MaterialAI-Workbench-Windows-x64-v0.4.0.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+$expected = (Get-Content .\MaterialAI-Workbench-Windows-x64-v0.4.0.zip.sha256).Split()[0].ToLowerInvariant()
+$actual -eq $expected
 ```
 
 完整解压后双击 `MaterialAIWorkbench\MaterialAIWorkbench.exe`。基础材料训练、
@@ -69,6 +67,7 @@ PowerShell 校验：
 - 内置发布证据随 wheel 和 Windows 客户端分发；
 - 新增从产品、物理、机器学习到源码的中文学透与面试指南；
 - 扩展随机 SVE、均匀化、外部验证、参数代理和结构传播 API 文档。
+- 修复 Python 3.10/3.11 解析 Streamlit 主程序时的 f-string 兼容问题。
 
 ## 发布验证结果
 
@@ -79,7 +78,7 @@ PowerShell 校验：
 | wheel 与 sdist | 构建成功，Twine check passed |
 | wheel 隔离安装 | Python 3.11 仓库外安装与核心自检通过 |
 | Windows EXE 版本 | 0.4.0 |
-| Windows 便携包 | 138.7 MB，解压 328.8 MB |
+| Windows 便携包 | 139.3 MiB，解压 329.3 MiB |
 | Windows 黑盒自检 | 清除 Conda/venv/PYTHONPATH 后通过 |
 | Streamlit 黑盒检查 | 0 console errors |
 

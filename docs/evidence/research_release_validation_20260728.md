@@ -55,7 +55,7 @@
 ```powershell
 conda run --no-capture-output -n pylabfea python -m pytest tests material_ai_workbench\tests -q
 conda run --no-capture-output -n pylabfea mkdocs build --strict
-conda run --no-capture-output -n pylabfea python -m twine check workspace\release_checks\python-dist-v040-final-20260728\*
+conda run --no-capture-output -n pylabfea python -m twine check workspace\release_checks\python-dist-v040-release-candidate-20260728-03\*
 ```
 
 结果：
@@ -68,9 +68,11 @@ conda run --no-capture-output -n pylabfea python -m twine check workspace\releas
 - Windows 便携客户端：从独立 Python 3.11 发布环境构建并通过解压后黑盒自检
 - 黑盒环境：工作目录位于解压目录，且已移除 Conda、虚拟环境和 `PYTHONPATH`
 - EXE 自检：WebView 运行库、RVE 文献资源、J2 材料训练和 Streamlit 健康检查均通过
-- 未压缩目录：`328.8 MB`
-- ZIP：`138.7 MB`
-- SHA256：`ed604bd3973fdddaedfe02a8ce01d9eef84170525fc171f2a427050e3bb2db4c`
+- 本机发布候选未压缩目录：`329.3 MiB`
+- 本机发布候选 ZIP：`139.3 MiB`
+- 本机发布候选 SHA256：`fe19150578b37c03d72328fcd55d695e558b5b6d75dddc0286bcc120b23e50f4`
+- 正式 GitHub Release 由云端 Windows runner 重新构建，用户应以 Release 中
+  同名 `.zip.sha256` 附件为校验依据。
 
 测试中保留了 40 条小样本 MLP 候选的 `ConvergenceWarning`。该候选在 1200 次
 L-BFGS 迭代后未完全收敛；警告不影响其他候选模型的选择与质量门判定，但属于后续扩大样本量、

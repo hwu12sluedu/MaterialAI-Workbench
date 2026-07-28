@@ -5339,6 +5339,28 @@ def _rve_study_panel() -> None:
                             selected_propagation
                         )
                         propagation_result = propagation_run.result
+                        if propagation_result:
+                            propagation_max_stress_error_value = float(
+                                propagation_result.get(
+                                    "maximum_stress_relative_error_percent",
+                                    0.0,
+                                )
+                            )
+                            propagation_max_reaction_error_value = float(
+                                propagation_result.get(
+                                    "maximum_reaction_relative_error_percent",
+                                    0.0,
+                                )
+                            )
+                            propagation_max_stress_error = (
+                                f"{propagation_max_stress_error_value:.2f}%"
+                            )
+                            propagation_max_reaction_error = (
+                                f"{propagation_max_reaction_error_value:.2f}%"
+                            )
+                        else:
+                            propagation_max_stress_error = "待分析"
+                            propagation_max_reaction_error = "待分析"
                         propagation_metrics = st.columns(4)
                         propagation_metrics[0].metric(
                             "结构 Job 进度",
@@ -5353,17 +5375,11 @@ def _rve_study_panel() -> None:
                         )
                         propagation_metrics[2].metric(
                             "最大应力误差",
-                            (f"{float(propagation_result.get(
-                                    'maximum_stress_relative_error_percent',
-                                    0.0,
-                                )):.2f}%" if propagation_result else "待分析"),
+                            propagation_max_stress_error,
                         )
                         propagation_metrics[3].metric(
                             "最大反力误差",
-                            (f"{float(propagation_result.get(
-                                    'maximum_reaction_relative_error_percent',
-                                    0.0,
-                                )):.2f}%" if propagation_result else "待分析"),
+                            propagation_max_reaction_error,
                         )
                         propagation_case_rows = [
                             {

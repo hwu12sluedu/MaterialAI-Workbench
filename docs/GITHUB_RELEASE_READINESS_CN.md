@@ -136,12 +136,14 @@ v0.4.0 的五道发布门已经全部完成。第二个目标属于持续演进�
 
 - 初次使用 Conda 科研环境构建时，成品达到 `1045.9 MB`，被 700 MB 体积门拦截，
   未生成伪成功 ZIP。
-- 改用独立 Python 3.11 发布环境后，未压缩客户端为 `328.8 MB`，ZIP 为 `138.7 MB`。
+- 改用独立 Python 3.11 发布环境后，未压缩客户端为 `329.3 MiB`，ZIP 为 `139.3 MiB`。
 - ZIP 解压后在独立目录启动；验收时移除了 Conda、虚拟环境和 `PYTHONPATH`，
   PATH 仅保留 Windows 系统目录。
 - WebView 运行库、Streamlit 健康检查、J2 材料训练和冻结包内 RVE 文献资源读取均通过。
-- 成品版本为 `0.4.0`，ZIP 为 `138.7 MB`，SHA256 为
-  `ed604bd3973fdddaedfe02a8ce01d9eef84170525fc171f2a427050e3bb2db4c`。
+- 本机发布候选版本为 `0.4.0`，ZIP 为 `139.3 MiB`，SHA256 为
+  `fe19150578b37c03d72328fcd55d695e558b5b6d75dddc0286bcc120b23e50f4`。
+- 正式 GitHub Release 会在干净的云端 Windows runner 上重新构建，因此下载校验
+  应以同一 Release 附带的 `.zip.sha256` 文件为准，而不是本机候选哈希。
 
 仍需在正式 Release Candidate 阶段由另一台 Windows 机器复测 SmartScreen、
 WebView2 缺失提示和不同 Abaqus 安装路径；这些属于发布候选兼容性复测，不再阻塞

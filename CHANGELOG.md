@@ -36,6 +36,7 @@
 ### Fixed
 
 - SVE plate propagation now creates the legacy Abaqus postprocess output directory and recovers a complete existing ODB summary after a postprocess-only interruption instead of rerunning the solved Job.
+- The Streamlit client no longer relies on Python 3.12-only relaxed f-string syntax, restoring source compatibility with the declared Python 3.10 and 3.11 runtimes.
 
 ### Release evidence
 
