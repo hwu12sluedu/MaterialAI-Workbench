@@ -4,10 +4,10 @@
 
 ## 统计
 
-- 模块数：58
-- 顶层公开函数：246
-- 公开类：65
-- 公开类方法：89
+- 模块数：76
+- 顶层公开函数：334
+- 公开类：83
+- 公开类方法：103
 
 ## 使用方式
 
@@ -538,28 +538,28 @@ conda run -n pylabfea python tools/generate_api_inventory.py
 
 | 函数 | 行号 | 说明 |
 |---|---:|---|
-| `create_composite_batch_plan(config: CompositeBatchConfig)` | 100 | 待补充 |
-| `list_composite_batch_plans(root: Path = COMPOSITE_BATCH_ROOT)` | 126 | 待补充 |
-| `load_composite_batch_plan(plan_dir: Path \| str)` | 136 | 待补充 |
-| `run_composite_batch_plan(plan_dir: Path \| str, *, max_samples: int \| None = None)` | 151 | 待补充 |
-| `build_composite_dataset(plan_dir: Path \| str, output_csv: Path \| str \| None = None)` | 183 | 待补充 |
-| `train_composite_surrogate(dataset_csv: Path \| str, *, target_column: str = DEFAULT_COMPOSITE_TARGET, model_kind: str = 'random_forest', output_root: Path = COMPOSITE_SURROGATE_ROOT, random_state: int = 42, uncertainty: str = 'none')` | 204 | 待补充 |
-| `list_composite_surrogate_runs(root: Path = COMPOSITE_SURROGATE_ROOT)` | 268 | 待补充 |
-| `composite_surrogate_comparison_rows(runs: list[Path \| str] \| None = None, *, dataset_csv: Path \| str \| None = None, target_column: str \| None = None)` | 275 | 待补充 |
+| `create_composite_batch_plan(config: CompositeBatchConfig)` | 108 | 待补充 |
+| `list_composite_batch_plans(root: Path = COMPOSITE_BATCH_ROOT)` | 134 | 待补充 |
+| `load_composite_batch_plan(plan_dir: Path \| str)` | 144 | 待补充 |
+| `run_composite_batch_plan(plan_dir: Path \| str, *, max_samples: int \| None = None)` | 159 | 待补充 |
+| `build_composite_dataset(plan_dir: Path \| str, output_csv: Path \| str \| None = None)` | 191 | 待补充 |
+| `train_composite_surrogate(dataset_csv: Path \| str, *, target_column: str = DEFAULT_COMPOSITE_TARGET, model_kind: str = 'random_forest', output_root: Path = COMPOSITE_SURROGATE_ROOT, random_state: int = 42, uncertainty: str = 'none')` | 212 | 待补充 |
+| `list_composite_surrogate_runs(root: Path = COMPOSITE_SURROGATE_ROOT)` | 276 | 待补充 |
+| `composite_surrogate_comparison_rows(runs: list[Path \| str] \| None = None, *, dataset_csv: Path \| str \| None = None, target_column: str \| None = None)` | 283 | 待补充 |
 
 ### 类与方法
 
 #### `CompositeBatchConfig`
 
-- 行号：50
+- 行号：58
 
 #### `CompositeBatchPlan`
 
-- 行号：80
+- 行号：88
 
 #### `CompositeSurrogateRun`
 
-- 行号：90
+- 行号：98
 
 
 ## `material_ai_workbench.composite_workflow`
@@ -571,41 +571,43 @@ conda run -n pylabfea python tools/generate_api_inventory.py
 
 | 函数 | 行号 | 说明 |
 |---|---:|---|
-| `run_composite_plate_workflow(config: CompositePlateConfig)` | 93 | 待补充 |
-| `compute_effective_ud_properties(config: CompositePlateConfig)` | 232 | 待补充 |
-| `build_pylabfea_material_summary(config: CompositePlateConfig, props: dict[str, float])` | 270 | 待补充 |
-| `estimate_plate_response(config: CompositePlateConfig, props: dict[str, float])` | 312 | 待补充 |
-| `list_composite_runs(root: Path = COMPOSITE_ROOT)` | 338 | 待补充 |
-| `load_composite_manifest(run_dir: Path \| str)` | 348 | 待补充 |
-| `distance_point_to_segment(point_xyz: tuple[float, float, float], start_xyz: tuple[float, float, float] \| list[float], end_xyz: tuple[float, float, float] \| list[float])` | 384 | Return the Euclidean distance from a point to a finite 3D segment. |
-| `classify_voxel_phase(point_xyz: tuple[float, float, float], fibers: list[dict[str, Any]], fiber_radius: float, interface_radius: float)` | 396 | Classify a voxel center using the same oriented fiber geometry as the UI. |
-| `generate_fiber_layout(config: CompositePlateConfig)` | 424 | Generate 3D oriented fiber segments with angles, orientation tensor, and Vf calibration. |
-| `write_microstructure_preview(path: Path, config: CompositePlateConfig, layout: dict[str, Any])` | 665 | 待补充 |
-| `write_micro_rve_inp(path: Path, phase_map_path: Path, config: CompositePlateConfig, layout: dict[str, Any])` | 746 | 待补充 |
-| `micro_rve_load_cases(config: CompositePlateConfig)` | 936 | 待补充 |
-| `write_micro_rve_pbc_jobs(job_dir: Path, config: CompositePlateConfig, layout: dict[str, Any])` | 948 | 待补充 |
-| `write_micro_pbc_plan(path: Path, config: CompositePlateConfig, jobs: dict[str, Path])` | 1153 | 待补充 |
-| `write_micro_pbc_run_script(path: Path, config: CompositePlateConfig, job_dir: Path, jobs: dict[str, Path])` | 1171 | 待补充 |
-| `write_micro_pbc_postprocess_script(path: Path, config: CompositePlateConfig, job_dir: Path)` | 1182 | 待补充 |
-| `run_micro_rve_pbc_homogenization(config: CompositePlateConfig, job_dir: Path, postprocess_script: Path, run_dir: Path)` | 1310 | 待补充 |
-| `write_micro_rve_run_script(path: Path, config: CompositePlateConfig, micro_inp: Path, run_dir: Path)` | 1446 | 待补充 |
-| `write_plate_preview(path: Path, config: CompositePlateConfig, estimates: dict[str, float])` | 1455 | 待补充 |
-| `write_material_card(path: Path, props: dict[str, float])` | 1508 | 待补充 |
-| `write_abaqus_build_script(path: Path, config: CompositePlateConfig, props: dict[str, float], run_dir: Path)` | 1521 | 待补充 |
-| `write_odb_postprocess_script(path: Path, config: CompositePlateConfig, run_dir: Path)` | 1646 | 待补充 |
-| `write_run_script(path: Path, config: CompositePlateConfig, abaqus_script: Path, post_script: Path, run_dir: Path)` | 1703 | 待补充 |
-| `write_dataset_row(path: Path, config: CompositePlateConfig, props: dict[str, float], estimates: dict[str, float], micro_metrics: dict[str, float], *, estimated_props: dict[str, float] \| None = None, pbc_summary: dict[str, Any] \| None = None)` | 1720 | 待补充 |
-| `run_abaqus_build(config: CompositePlateConfig, abaqus_script: Path, postprocess_script: Path, run_dir: Path)` | 1791 | 待补充 |
+| `run_composite_plate_workflow(config: CompositePlateConfig)` | 98 | 待补充 |
+| `compute_effective_ud_properties(config: CompositePlateConfig)` | 256 | 待补充 |
+| `build_pylabfea_material_summary(config: CompositePlateConfig, props: dict[str, float])` | 294 | 待补充 |
+| `estimate_plate_response(config: CompositePlateConfig, props: dict[str, float])` | 336 | 待补充 |
+| `list_composite_runs(root: Path = COMPOSITE_ROOT)` | 362 | 待补充 |
+| `load_composite_manifest(run_dir: Path \| str)` | 372 | 待补充 |
+| `refresh_rve_training_evidence(run_dir: Path \| str)` | 376 | Re-evaluate RVE evidence for an existing run without submitting jobs. |
+| `distance_point_to_segment(point_xyz: tuple[float, float, float], start_xyz: tuple[float, float, float] \| list[float], end_xyz: tuple[float, float, float] \| list[float])` | 473 | Return the Euclidean distance from a point to a finite 3D segment. |
+| `classify_voxel_phase(point_xyz: tuple[float, float, float], fibers: list[dict[str, Any]], fiber_radius: float, interface_radius: float)` | 485 | Classify a voxel center using the same oriented fiber geometry as the UI. |
+| `generate_fiber_layout(config: CompositePlateConfig)` | 513 | Generate 3D oriented fiber segments with angles, orientation tensor, and Vf calibration. |
+| `evaluate_rve_training_quality(config: CompositePlateConfig, layout: dict[str, Any], micro_metrics: dict[str, Any], pbc_summary: dict[str, Any] \| None = None)` | 649 | Separate solver-valid pilot labels from production material evidence. |
+| `write_microstructure_preview(path: Path, config: CompositePlateConfig, layout: dict[str, Any])` | 914 | 待补充 |
+| `write_micro_rve_inp(path: Path, phase_map_path: Path, config: CompositePlateConfig, layout: dict[str, Any])` | 995 | 待补充 |
+| `micro_rve_load_cases(config: CompositePlateConfig)` | 1185 | 待补充 |
+| `write_micro_rve_pbc_jobs(job_dir: Path, config: CompositePlateConfig, layout: dict[str, Any])` | 1262 | 待补充 |
+| `write_micro_pbc_plan(path: Path, config: CompositePlateConfig, jobs: dict[str, Path])` | 1465 | 待补充 |
+| `write_micro_pbc_run_script(path: Path, config: CompositePlateConfig, job_dir: Path, jobs: dict[str, Path])` | 1484 | 待补充 |
+| `write_micro_pbc_postprocess_script(path: Path, config: CompositePlateConfig, job_dir: Path)` | 1495 | 待补充 |
+| `run_micro_rve_pbc_homogenization(config: CompositePlateConfig, job_dir: Path, postprocess_script: Path, run_dir: Path)` | 1706 | 待补充 |
+| `write_micro_rve_run_script(path: Path, config: CompositePlateConfig, micro_inp: Path, run_dir: Path)` | 1894 | 待补充 |
+| `write_plate_preview(path: Path, config: CompositePlateConfig, estimates: dict[str, float])` | 1903 | 待补充 |
+| `write_material_card(path: Path, props: dict[str, float])` | 1956 | 待补充 |
+| `write_abaqus_build_script(path: Path, config: CompositePlateConfig, props: dict[str, float], run_dir: Path)` | 1969 | 待补充 |
+| `write_odb_postprocess_script(path: Path, config: CompositePlateConfig, run_dir: Path)` | 2087 | 待补充 |
+| `write_run_script(path: Path, config: CompositePlateConfig, abaqus_script: Path, post_script: Path, run_dir: Path)` | 2182 | 待补充 |
+| `write_dataset_row(path: Path, config: CompositePlateConfig, props: dict[str, float], estimates: dict[str, float], micro_metrics: dict[str, float], *, estimated_props: dict[str, float] \| None = None, pbc_summary: dict[str, Any] \| None = None)` | 2199 | 待补充 |
+| `run_abaqus_build(config: CompositePlateConfig, abaqus_script: Path, postprocess_script: Path, run_dir: Path)` | 2284 | 待补充 |
 
 ### 类与方法
 
 #### `CompositePlateConfig`
 
-- 行号：23
+- 行号：28
 
 #### `CompositePlateResult`
 
-- 行号：67
+- 行号：72
 
 
 ## `material_ai_workbench.config`
@@ -1020,6 +1022,141 @@ conda run -n pylabfea python tools/generate_api_inventory.py
 - 行号：17
 
 
+## `material_ai_workbench.periodic_sve`
+
+- 文件：`material_ai_workbench/periodic_sve.py`
+- 模块说明：Random geometrically periodic 2D statistical volume elements.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `generate_periodic_sve(config: PeriodicSVEConfig \| None = None)` | 52 | Generate one reproducible non-overlapping periodic fiber realization. |
+| `place_periodic_fibers(*, fiber_count: int, radius: float, cell_size: float = 1.0, minimum_gap: float = 0.0, random_seed: int = 0, max_attempts_per_fiber: int = 20000)` | 154 | Place circular fibers using toroidal minimum-image distances. |
+| `periodic_pair_distances(first: np.ndarray, second: np.ndarray, *, cell_size: float = 1.0)` | 196 | Return all pair distances under the periodic minimum-image convention. |
+| `validate_periodic_layout(centers: np.ndarray, *, radius: float, cell_size: float = 1.0, minimum_gap: float = 0.0)` | 213 | Check bounds and cross-boundary overlap for a periodic layout. |
+| `rasterize_periodic_fibers(centers: np.ndarray, *, radius: float, cell_size: float = 1.0, raster_size: int = 128)` | 249 | Rasterize fibers on a torus so opposite edges match geometrically. |
+| `two_point_autocorrelation(phase_map: np.ndarray)` | 273 | Compute the periodic two-point autocorrelation of a binary phase. |
+
+### 类与方法
+
+#### `PeriodicSVEConfig`
+
+- 行号：26
+- 说明：Configuration for one two-phase periodic circular-fiber SVE.
+
+#### `PeriodicSVEResult`
+
+- 行号：41
+- 说明：Generated artifacts and quality summary.
+
+
+## `material_ai_workbench.periodic_sve_abaqus`
+
+- 文件：`material_ai_workbench/periodic_sve_abaqus.py`
+- 模块说明：Abaqus label production for random geometrically periodic fiber SVEs.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `prepare_periodic_sve_abaqus(config: PeriodicSVEAbaqusConfig)` | 84 | Create auditable Abaqus PBC inputs without submitting a solver job. |
+| `solve_periodic_sve_abaqus(run_dir: Path \| str, *, force: bool = False)` | 261 | Run all six Abaqus jobs, extract ODB fields and reconstruct stiffness. |
+| `run_periodic_sve_abaqus(config: PeriodicSVEAbaqusConfig, *, solve: bool = True)` | 345 | Prepare one SVE and optionally execute the complete Abaqus workflow. |
+| `load_periodic_sve_abaqus_run(run_dir: Path \| str)` | 358 | Load one prepared or solved SVE run. |
+| `list_periodic_sve_abaqus_runs(source_sve_dir: Path \| str)` | 387 | List prepared Abaqus runs for one source SVE, newest first. |
+| `apply_mesh_convergence_evidence(run_dir: Path \| str, *, evidence_path: Path \| str, verified: bool, study_id: str = '', scope: str = 'sample_specific')` | 407 | Attach audited mesh-convergence evidence to one solved label run. |
+| `apply_statistical_convergence_evidence(run_dir: Path \| str, *, evidence_path: Path \| str, verified: bool, study_id: str = '')` | 458 | Attach audited multi-realization evidence to one solved label run. |
+| `apply_external_validation_evidence(run_dir: Path \| str, *, evidence_path: Path \| str, verified: bool, benchmark_id: str, scope: str = 'solver_protocol')` | 509 | Attach an audited external benchmark to one solved label run. |
+| `load_periodic_sve_task_status(run_dir: Path \| str)` | 568 | Return persistent background-solve state and detect interruption. |
+| `start_periodic_sve_solve(run_dir: Path \| str, *, force: bool = False)` | 601 | Start one guarded Abaqus solve thread and return immediately. |
+| `wait_for_periodic_sve_task(run_dir: Path \| str, *, timeout_seconds: float = 10.0, poll_seconds: float = 0.02)` | 645 | Wait for a background task in tests or command-line integrations. |
+
+### 类与方法
+
+#### `PeriodicSVEAbaqusConfig`
+
+- 行号：48
+- 说明：Configuration for one elastic six-loadcase SVE homogenization run.
+
+#### `PeriodicSVEAbaqusRun`
+
+- 行号：68
+- 说明：Paths and current state for one prepared or solved SVE run.
+
+
+## `material_ai_workbench.periodic_sve_convergence`
+
+- 文件：`material_ai_workbench/periodic_sve_convergence.py`
+- 模块说明：Resumable mesh-convergence studies for random periodic SVE labels.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `create_mesh_convergence_study(config: MeshConvergenceConfig)` | 104 | Prepare all mesh levels and reuse matching solved labels when possible. |
+| `list_mesh_convergence_studies(source_sve_dir: Path \| str)` | 182 | List valid studies for one random SVE, newest first. |
+| `load_mesh_convergence_study(study_dir: Path \| str)` | 205 | Load robust progress and result state from disk. |
+| `run_mesh_convergence_study(study_dir: Path \| str, *, max_levels: int \| None = None, analyze: bool = True)` | 229 | Run or resume prepared mesh levels and optionally analyze convergence. |
+| `analyze_mesh_convergence(study_dir: Path \| str)` | 294 | Compare all levels, apply tolerances and promote the finest label. |
+| `load_mesh_convergence_task_status(study_dir: Path \| str)` | 433 | Load background state and mark stale in-progress tasks interrupted. |
+| `start_mesh_convergence_action(study_dir: Path \| str, action: str)` | 464 | Start one guarded non-blocking study action. |
+| `wait_for_mesh_convergence_task(study_dir: Path \| str, *, timeout_seconds: float = 10.0, poll_seconds: float = 0.02)` | 516 | Wait for a background task in tests or command-line integrations. |
+
+### 类与方法
+
+#### `MeshConvergenceConfig`
+
+- 行号：60
+- 说明：Configuration for one controlled multi-resolution SVE study.
+
+#### `MeshConvergenceStudy`
+
+- 行号：81
+- 说明：Current persistent state for a mesh-convergence study.
+
+| 方法 | 行号 | 说明 |
+|---|---:|---|
+| `total_levels(self)` | 96 | 待补充 |
+| `task_is_active(self)` | 100 | 待补充 |
+
+
+## `material_ai_workbench.periodic_sve_statistics`
+
+- 文件：`material_ai_workbench/periodic_sve_statistics.py`
+- 模块说明：Resumable multi-realization statistics for periodic SVE Abaqus labels.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `create_sve_statistical_study(config: SVEStatisticalConfig)` | 116 | Create all random realizations and prepare their Abaqus label runs. |
+| `list_sve_statistical_studies(source_sve_dir: Path \| str)` | 254 | List valid statistical studies for one template SVE, newest first. |
+| `load_sve_statistical_study(study_dir: Path \| str)` | 274 | Load progress, result and background state from disk. |
+| `run_sve_statistical_study(study_dir: Path \| str, *, max_samples: int \| None = None, analyze: bool = True)` | 298 | Run or resume planned seed realizations and optionally analyze them. |
+| `analyze_sve_statistics(study_dir: Path \| str)` | 378 | Evaluate 95% confidence intervals and attach ensemble evidence. |
+| `load_sve_statistical_task_status(study_dir: Path \| str)` | 517 | Load background state and mark stale in-progress tasks interrupted. |
+| `start_sve_statistical_action(study_dir: Path \| str, action: str)` | 548 | Start one guarded non-blocking statistical-study action. |
+| `wait_for_sve_statistical_task(study_dir: Path \| str, *, timeout_seconds: float = 10.0, poll_seconds: float = 0.02)` | 596 | Wait for a background task in tests or command-line integrations. |
+
+### 类与方法
+
+#### `SVEStatisticalConfig`
+
+- 行号：68
+- 说明：Configuration for one controlled multi-seed SVE study.
+
+#### `SVEStatisticalStudy`
+
+- 行号：92
+- 说明：Current persistent state for a multi-seed statistical study.
+
+| 方法 | 行号 | 说明 |
+|---|---:|---|
+| `total_samples(self)` | 108 | 待补充 |
+| `task_is_active(self)` | 112 | 待补充 |
+
+
 ## `material_ai_workbench.pipeline`
 
 - 文件：`material_ai_workbench/pipeline.py`
@@ -1191,6 +1328,50 @@ conda run -n pylabfea python tools/generate_api_inventory.py
 |---|---:|---|
 | `main()` | 25 | 待补充 |
 
+## `material_ai_workbench.run_periodic_sve`
+
+- 文件：`material_ai_workbench/run_periodic_sve.py`
+- 模块说明：CLI for generating a random geometrically periodic 2D SVE.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `main()` | 14 | 待补充 |
+
+## `material_ai_workbench.run_periodic_sve_abaqus`
+
+- 文件：`material_ai_workbench/run_periodic_sve_abaqus.py`
+- 模块说明：CLI for preparing and solving random periodic SVE Abaqus labels.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `main()` | 15 | 待补充 |
+
+## `material_ai_workbench.run_periodic_sve_convergence`
+
+- 文件：`material_ai_workbench/run_periodic_sve_convergence.py`
+- 模块说明：CLI for random periodic SVE mesh-convergence studies.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `main()` | 17 | 待补充 |
+
+## `material_ai_workbench.run_periodic_sve_statistics`
+
+- 文件：`material_ai_workbench/run_periodic_sve_statistics.py`
+- 模块说明：CLI for random periodic SVE multi-seed statistical studies.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `main()` | 17 | 待补充 |
+
 ## `material_ai_workbench.run_product_closed_loop`
 
 - 文件：`material_ai_workbench/run_product_closed_loop.py`
@@ -1203,6 +1384,28 @@ conda run -n pylabfea python tools/generate_api_inventory.py
 | `run_product_closed_loop(config: CompositePlateConfig)` | 26 | 待补充 |
 | `main()` | 80 | 待补充 |
 
+## `material_ai_workbench.run_rve_external_validation`
+
+- 文件：`material_ai_workbench/run_rve_external_validation.py`
+- 模块说明：CLI for the published periodic-RVE external benchmark.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `main()` | 18 | 待补充 |
+
+## `material_ai_workbench.run_rve_pilot`
+
+- 文件：`material_ai_workbench/run_rve_pilot.py`
+- 模块说明：Command-line entry point for the quality-gated RVE elastic pilot.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `main()` | 16 | 待补充 |
+
 ## `material_ai_workbench.run_streamlit`
 
 - 文件：`material_ai_workbench/run_streamlit.py`
@@ -1214,6 +1417,28 @@ conda run -n pylabfea python tools/generate_api_inventory.py
 |---|---:|---|
 | `main()` | 14 | Launch the Streamlit app from the installed package. |
 
+## `material_ai_workbench.run_sve_parameter_surrogate`
+
+- 文件：`material_ai_workbench/run_sve_parameter_surrogate.py`
+- 模块说明：CLI for real-FE SVE parameter studies and leakage-safe surrogates.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `main()` | 18 | 待补充 |
+
+## `material_ai_workbench.run_sve_plate_propagation`
+
+- 文件：`material_ai_workbench/run_sve_plate_propagation.py`
+- 模块说明：CLI for unseen-SVE material-card propagation through a 3D plate.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `main()` | 18 | 待补充 |
+
 ## `material_ai_workbench.run_workbench`
 
 - 文件：`material_ai_workbench/run_workbench.py`
@@ -1224,6 +1449,129 @@ conda run -n pylabfea python tools/generate_api_inventory.py
 | 函数 | 行号 | 说明 |
 |---|---:|---|
 | `main()` | 11 | 待补充 |
+
+## `material_ai_workbench.rve_external_validation`
+
+- 文件：`material_ai_workbench/rve_external_validation.py`
+- 模块说明：External literature validation for periodic RVE homogenization.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `load_rve_benchmarks()` | 86 | Load packaged, source-attributed RVE benchmark definitions. |
+| `create_rve_external_validation(config: RVEExternalValidationConfig \| None = None)` | 97 | Generate and prepare the published square-packing benchmark. |
+| `run_rve_external_validation(study_dir: Path \| str)` | 159 | Solve the benchmark, compare reported values and write evidence. |
+| `promote_external_validation_to_statistical_study(external_study_dir: Path \| str, statistical_study_dir: Path \| str)` | 218 | Apply passed solver-protocol evidence to every statistical label. |
+| `list_rve_external_validations(root: Path = EXTERNAL_VALIDATION_ROOT)` | 268 | List external validation studies, newest first. |
+| `load_rve_external_validation_task_status(study_dir: Path \| str)` | 288 | Load background state and detect an interrupted process. |
+| `start_rve_external_validation(study_dir: Path \| str)` | 319 | Start the six-job literature benchmark without blocking the UI. |
+| `wait_for_rve_external_validation(study_dir: Path \| str, *, timeout_seconds: float = 900.0, poll_seconds: float = 0.1)` | 355 | Wait for the background benchmark in tests and orchestration. |
+| `load_rve_external_validation(study_dir: Path \| str)` | 405 | Load one external-validation study from disk. |
+
+### 类与方法
+
+#### `RVEExternalValidationConfig`
+
+- 行号：50
+- 说明：Configuration for one published periodic-RVE benchmark.
+
+#### `RVEExternalValidationStudy`
+
+- 行号：67
+- 说明：Persistent paths and current result for one benchmark study.
+
+| 方法 | 行号 | 说明 |
+|---|---:|---|
+| `task_is_active(self)` | 82 | 待补充 |
+
+
+## `material_ai_workbench.rve_homogenization`
+
+- 文件：`material_ai_workbench/rve_homogenization.py`
+- 模块说明：Constitutive reconstruction and quality gates for six-load-case RVE data.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `assemble_homogenized_stiffness(rows: Sequence[Mapping[str, Any]], *, symmetry_tolerance: float = 0.05, orthotropic_coupling_tolerance: float = 0.05, condition_number_limit: float = 10000000000.0)` | 31 | Recover a 6x6 stiffness tensor from averaged stress and strain states. |
+| `engineering_constants_from_stiffness(stiffness_matrix_mpa: Sequence[Sequence[float]])` | 173 | Return Abaqus engineering constants from a symmetric positive matrix. |
+| `engineering_constants_from_compliance(compliance_matrix_per_mpa: Sequence[Sequence[float]] \| np.ndarray)` | 188 | Convert a compliance matrix to Abaqus orthotropic engineering constants. |
+| `orthotropic_stiffness_from_engineering_constants(*, E1: float, E2: float, E3: float, nu12: float, nu13: float, nu23: float, G12: float, G13: float, G23: float)` | 218 | Build an orthotropic stiffness matrix for tests and analytical checks. |
+
+### 类与方法
+
+#### `HomogenizationDataError(ValueError)`
+
+- 行号：27
+- 说明：Raised when six-load-case RVE data cannot define a constitutive tensor.
+
+
+## `material_ai_workbench.rve_pilot`
+
+- 文件：`material_ai_workbench/rve_pilot.py`
+- 模块说明：Quality-gated elastic RVE pilot inspired by Pathan et al. (2019).
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `create_rve_elastic_pilot_plan(config: RVEPilotConfig)` | 105 | Create a resumable 8-training plus 4-external RVE study plan. |
+| `run_rve_elastic_pilot_plan(plan_dir: Path \| str, *, max_samples: int \| None = None, analyze: bool = True, run_plate_validation: bool \| None = None)` | 161 | Run or resume planned Abaqus RVE jobs and optionally analyze labels. |
+| `run_pathan_elastic_pilot(config: RVEPilotConfig \| None = None)` | 256 | Create and execute the complete small-sample pilot. |
+| `rerun_rve_pilot_plate_validation(plan_dir: Path \| str)` | 265 | Rerun only the paired 3D plate validation from frozen ML artifacts. |
+| `build_rve_pilot_dataset(plan_dir: Path \| str)` | 304 | Build labels only from quality-gated strict-PBC Abaqus summaries. |
+| `analyze_rve_elastic_pilot(plan_dir: Path \| str, *, run_plate_validation: bool = False)` | 376 | Train fixed small-sample baselines with LOOCV and external testing. |
+
+### 类与方法
+
+#### `RVEPilotConfig`
+
+- 行号：67
+- 说明：Configuration for the 12-sample regular-array elastic pilot.
+
+#### `RVEPilotRun`
+
+- 行号：93
+- 说明：Paths and summary from a created or resumed pilot.
+
+
+## `material_ai_workbench.rve_study_service`
+
+- 文件：`material_ai_workbench/rve_study_service.py`
+- 模块说明：Product-facing orchestration for long-running RVE pilot studies.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `create_rve_study(config: RVEPilotConfig \| None = None)` | 102 | Create a resumable study without starting Abaqus. |
+| `list_rve_studies(root: Path \| str = RVE_STUDIES_ROOT)` | 111 | List valid pilot directories newest first. |
+| `load_rve_study(plan_dir: Path \| str)` | 129 | Load a robust desktop summary while a background run may be writing. |
+| `load_rve_action_status(plan_dir: Path \| str)` | 172 | Return persistent background status and detect an interrupted app run. |
+| `start_rve_study_action(plan_dir: Path \| str, action: str)` | 202 | Start one guarded daemon task and return immediately to the UI. |
+| `wait_for_rve_study_action(plan_dir: Path \| str, *, timeout_seconds: float = 10.0, poll_seconds: float = 0.02)` | 247 | Wait for a task in tests or CLI integrations. |
+| `build_rve_evidence_archive(plan_dir: Path \| str)` | 264 | Build a compact audit ZIP without ODB, CAE or pickled estimators. |
+| `selected_model_rows(metrics: dict[str, Any])` | 308 | Flatten selected-model metrics for a UI table. |
+| `unseen_material_rows(unseen: dict[str, Any])` | 328 | Flatten one external prediction into engineering-constant rows. |
+| `plate_comparison_rows(plate: dict[str, Any])` | 344 | Flatten paired macro-model results for display. |
+
+### 类与方法
+
+#### `RVEStudySnapshot`
+
+- 行号：60
+- 说明：Read-only product summary assembled from one pilot directory.
+
+| 方法 | 行号 | 说明 |
+|---|---:|---|
+| `total_samples(self)` | 80 | 待补充 |
+| `progress_fraction(self)` | 84 | 待补充 |
+| `action_is_active(self)` | 90 | 待补充 |
+| `can_analyze(self)` | 94 | 待补充 |
+| `can_validate_plate(self)` | 98 | 待补充 |
+
 
 ## `material_ai_workbench.rve_visualization`
 
@@ -1249,7 +1597,7 @@ conda run -n pylabfea python tools/generate_api_inventory.py
 
 | 函数 | 行号 | 说明 |
 |---|---:|---|
-| `main()` | 211 | 待补充 |
+| `main()` | 288 | 待补充 |
 
 ## `material_ai_workbench.surrogate_model`
 
@@ -1271,6 +1619,78 @@ conda run -n pylabfea python tools/generate_api_inventory.py
 #### `SurrogateRun`
 
 - 行号：100
+
+
+## `material_ai_workbench.sve_parameter_surrogate`
+
+- 文件：`material_ai_workbench/sve_parameter_surrogate.py`
+- 模块说明：Parameter-space Abaqus labels and leakage-safe composite surrogates.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `create_sve_parameter_study(config: SVEParameterStudyConfig)` | 149 | Prepare a Latin-hypercube training set and isolated challenge point. |
+| `run_sve_parameter_study(study_dir: Path \| str, *, max_samples: int \| None = None, analyze: bool = True)` | 276 | Run or resume real Abaqus labels and optionally train surrogates. |
+| `analyze_sve_parameter_study(study_dir: Path \| str)` | 353 | Build the FE dataset, select models and open the unseen challenge group. |
+| `load_sve_parameter_study(study_dir: Path \| str)` | 593 | Load one parameter-surrogate study and persistent task state. |
+| `list_sve_parameter_studies(root: Path = PARAMETER_STUDY_ROOT)` | 620 | List parameter studies, newest first. |
+| `load_sve_parameter_task_status(study_dir: Path \| str)` | 640 | Load background state and mark abandoned tasks as interrupted. |
+| `start_sve_parameter_action(study_dir: Path \| str, action: str)` | 669 | Start a non-blocking resumable parameter-study action. |
+| `wait_for_sve_parameter_task(study_dir: Path \| str, *, timeout_seconds: float = 900.0, poll_seconds: float = 0.1)` | 707 | Wait for a background action in tests or CLI orchestration. |
+
+### 类与方法
+
+#### `SVEParameterStudyConfig`
+
+- 行号：92
+- 说明：Configuration for real-FE parameter exploration and surrogate training.
+
+#### `SVEParameterStudy`
+
+- 行号：120
+- 说明：Persistent state and artifacts for one parameter-surrogate study.
+
+| 方法 | 行号 | 说明 |
+|---|---:|---|
+| `total_samples(self)` | 141 | 待补充 |
+| `task_is_active(self)` | 145 | 待补充 |
+
+
+## `material_ai_workbench.sve_plate_propagation`
+
+- 文件：`material_ai_workbench/sve_plate_propagation.py`
+- 模块说明：Propagate unseen SVE surrogate cards through a 3D plate-with-hole model.
+
+### 顶层函数
+
+| 函数 | 行号 | 说明 |
+|---|---:|---|
+| `create_sve_plate_propagation(config: SVEPlatePropagationConfig)` | 125 | Prepare paired plate models for every isolated challenge SVE. |
+| `run_sve_plate_propagation(run_dir: Path \| str, *, max_cases: int \| None = None, analyze: bool = True)` | 247 | Run or resume paired Abaqus plate cases. |
+| `analyze_sve_plate_propagation(run_dir: Path \| str)` | 335 | Compare surrogate and RVE-truth structural responses. |
+| `load_sve_plate_propagation(run_dir: Path \| str)` | 438 | Load one structural propagation study. |
+| `list_sve_plate_propagations(root: Path = PLATE_PROPAGATION_ROOT)` | 462 | List structural propagation studies, newest first. |
+| `start_sve_plate_propagation_action(run_dir: Path \| str, action: str)` | 482 | Start a non-blocking structural propagation action. |
+| `load_sve_plate_propagation_task_status(run_dir: Path \| str)` | 520 | Load background state and detect an interrupted process. |
+| `wait_for_sve_plate_propagation_task(run_dir: Path \| str, *, timeout_seconds: float = 1800.0, poll_seconds: float = 0.1)` | 551 | Wait for a background action in tests and orchestration. |
+
+### 类与方法
+
+#### `SVEPlatePropagationConfig`
+
+- 行号：80
+- 说明：Configuration for paired truth/surrogate structural validation.
+
+#### `SVEPlatePropagationRun`
+
+- 行号：101
+- 说明：Persistent paths and state for one structural propagation study.
+
+| 方法 | 行号 | 说明 |
+|---|---:|---|
+| `total_cases(self)` | 117 | 待补充 |
+| `task_is_active(self)` | 121 | 待补充 |
 
 
 ## `material_ai_workbench.task_schema`

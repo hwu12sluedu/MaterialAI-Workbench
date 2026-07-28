@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "materialai-workbench"
-version = "0.4.0a1"
+version = "0.4.0"
 description = "Local engineering workbench for material models, Abaqus workflows and simulation data"
 authors = [
   { name = "Han Wu", email = "wuhan0314@163.com" }
@@ -15,7 +15,7 @@ license = "GPL-3.0-or-later"
 license-files = [ "LICENSE" ]
 requires-python = ">=3.10"
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 4 - Beta",
   "Intended Audience :: Science/Research",
   "Intended Audience :: Manufacturing",
   "Natural Language :: Chinese (Simplified)",
@@ -59,6 +59,14 @@ materialai-cfrp-data = "material_ai_workbench.run_experimental_dataset:main"
 materialai-cfrp-baseline = "material_ai_workbench.run_experimental_baselines:main"
 materialai-cfrp-validation-audit = "material_ai_workbench.run_experimental_validation:main"
 materialai-cfrp-nested-models = "material_ai_workbench.run_experimental_nested_models:main"
+materialai-rve-pilot = "material_ai_workbench.run_rve_pilot:main"
+materialai-periodic-sve = "material_ai_workbench.run_periodic_sve:main"
+materialai-periodic-sve-abaqus = "material_ai_workbench.run_periodic_sve_abaqus:main"
+materialai-periodic-sve-convergence = "material_ai_workbench.run_periodic_sve_convergence:main"
+materialai-periodic-sve-statistics = "material_ai_workbench.run_periodic_sve_statistics:main"
+materialai-rve-external-validation = "material_ai_workbench.run_rve_external_validation:main"
+materialai-sve-parameter-surrogate = "material_ai_workbench.run_sve_parameter_surrogate:main"
+materialai-sve-plate-propagation = "material_ai_workbench.run_sve_plate_propagation:main"
 
 [tool.setuptools]
 packages = [

@@ -39,8 +39,14 @@
 | 带孔板批量 | 孔径/屈服强度/位移参数矩阵、可恢复 Abaqus 样本、质量门数据集、RF/MLP/GBR 对比 |
 | CAE 实时连接 | 通过 Abaqus MCP Socket Bridge 查询模型和 Job、提交作业、读取 ODB、保存视口截图 |
 | 复合材料 | 带取向的 Fiber/Interface/Matrix 三相体素 RVE、六工况数据准备、三维带孔板验证脚本 |
+| 随机 SVE 研究 | 周期随机纤维、真实六工况标签、16/24/32/48 网格收敛、多种子 Student t 统计收敛与 ML 数据集 |
+| RVE 外部验证 | 可复现公开 PBC 文献参数、六项工程常数误差门、证据范围与受控标签提升 |
+| 参数空间代理 | Latin hypercube、多随机实现、真实 Abaqus 标签、设计组留一验证、隔离挑战组和 90% 预测区间 |
+| 结构传播验证 | 未见参数代理九常数与 RVE 真值九常数进入同一三维带孔板，比较孔边应力、反力和位移 |
 | 案例与模型 | `case_package.json` v2、文件指纹、求解证据、显式单位、可解释相似案例和训练质量门 |
 | 任务输入 | 本地规则解析默认可用；外部模型可引用本地检索案例生成受约束计划，不能直接执行任意脚本或自动提交 Job |
+
+![v0.4.0 复合材料代理模型验证总览](docs/assets/materialai-rve-validation.png)
 
 ![取向纤维 RVE 与带孔板闭环](docs/assets/materialai-rve-closed-loop.png)
 
@@ -48,7 +54,7 @@
 
 - 软件不会分发 Abaqus，也不会绕过许可证。
 - 未安装 Abaqus 时，相关模块只生成可审查的 INP、脚本、任务计划和报告骨架，不伪造求解结果。
-- 当前复合材料 RVE 是体素化微观模型；周期边界、网格收敛和材料参数仍需针对具体研究完成验证。
+- 当前线弹性周期均匀化协议已通过公开文献基准；具体材料体系仍需独立实验、网格和统计验证。
 - 小样本代理模型指标用于检查数据链路，不能直接作为工业设计许用值。
 - 自动生成的材料、模型和结果必须由具备资质的工程师复核。
 
@@ -113,6 +119,35 @@ conda run -n pylabfea materialai-cfrp-validation-audit
 conda run -n pylabfea materialai-cfrp-nested-models
 ```
 
+运行公开 RVE 文献基准：
+
+```powershell
+conda run --no-capture-output -n pylabfea materialai-rve-external-validation --create
+conda run --no-capture-output -n pylabfea materialai-rve-external-validation --study-dir "<study_dir>" --run
+```
+
+创建并续跑真实 Abaqus 参数空间代理研究：
+
+```powershell
+conda run --no-capture-output -n pylabfea materialai-sve-parameter-surrogate `
+  --create `
+  --external-validation-result "<external_result.json>"
+conda run --no-capture-output -n pylabfea materialai-sve-parameter-surrogate `
+  --study-dir "<study_dir>" `
+  --run-all
+```
+
+将未见参数代理卡与 RVE 真值卡映射到同一三维带孔板：
+
+```powershell
+conda run --no-capture-output -n pylabfea materialai-sve-plate-propagation `
+  --create `
+  --parameter-study-dir "<validated_parameter_study>"
+conda run --no-capture-output -n pylabfea materialai-sve-plate-propagation `
+  --run-dir "<run_dir>" `
+  --run-all
+```
+
 本机验证：
 
 ```powershell
@@ -125,6 +160,9 @@ python -m build
 
 ## 文档
 
+- [v0.4.0 发布说明](docs/RELEASE_NOTES_V040_CN.md)
+- [GitHub 发布就绪度与长期路线](docs/GITHUB_RELEASE_READINESS_CN.md)
+- [项目学透与面试讲解指南](docs/PROJECT_MASTERY_AND_INTERVIEW_CN.md)
 - [Windows 客户端使用与排错](docs/DESKTOP_CLIENT_CN.md)
 - [功能边界与验收说明](docs/CAPABILITY_BOUNDARIES_CN.md)
 - [Abaqus 三维带孔板闭环](docs/ABAQUS_CLOSED_LOOP_V03_CN.md)
@@ -134,6 +172,9 @@ python -m build
 - [案例库使用指南](docs/CASE_LIBRARY_USER_GUIDE_CN.md)
 - [技术架构](docs/TECHNICAL_ARCHITECTURE_CN.md)
 - [复合材料代理模型：从会用到学透](docs/learning/COMPOSITE_SURROGATE_MASTERY_CN.md)
+- [RVE 外部文献验证](docs/learning/RVE_EXTERNAL_VALIDATION_CN.md)
+- [SVE 参数空间代理模型](docs/learning/SVE_PARAMETER_SURROGATE_CN.md)
+- [未见 SVE 材料卡三维带孔板传播](docs/learning/SVE_PLATE_PROPAGATION_CN.md)
 - [复合材料机器学习：任务定义与可信验证](docs/learning/COMPOSITE_ML_VALIDATION_CN.md)
 - [CFRP 公开实验数据：受控导入与可信划分](docs/learning/CFRP_EXPERIMENTAL_DATASET_CN.md)
 - [CFRP 分组基线：从真实数据到可信代理模型](docs/learning/CFRP_GROUPED_BASELINES_CN.md)

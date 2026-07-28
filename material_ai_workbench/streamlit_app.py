@@ -1,4 +1,4 @@
-﻿"""Streamlit front end for the MaterialAI Workbench prototype."""
+"""Streamlit front end for the MaterialAI Workbench prototype."""
 
 from __future__ import annotations
 
@@ -128,10 +128,88 @@ from material_ai_workbench.llm_adapter import (
     plan_task_with_llm,
 )
 from material_ai_workbench.logging_config import get_logger
+from material_ai_workbench.release_evidence import load_release_evidence
 from material_ai_workbench.rve_visualization import (
     plot_oriented_fiber_rve_3d,
     plot_rve_3d_from_run,
     plot_rve_3d,
+)
+from material_ai_workbench.rve_pilot import RVEPilotConfig
+from material_ai_workbench.periodic_sve import (
+    PERIODIC_SVE_ROOT,
+    PeriodicSVEConfig,
+    generate_periodic_sve,
+)
+from material_ai_workbench.periodic_sve_abaqus import (
+    PeriodicSVEAbaqusConfig,
+    list_periodic_sve_abaqus_runs,
+    load_periodic_sve_abaqus_run,
+    load_periodic_sve_task_status,
+    prepare_periodic_sve_abaqus,
+    start_periodic_sve_solve,
+)
+from material_ai_workbench.periodic_sve_convergence import (
+    ACTION_ANALYZE as CONVERGENCE_ACTION_ANALYZE,
+    ACTION_RUN_NEXT as CONVERGENCE_ACTION_RUN_NEXT,
+    ACTION_RUN_REMAINING as CONVERGENCE_ACTION_RUN_REMAINING,
+    MeshConvergenceConfig,
+    create_mesh_convergence_study,
+    list_mesh_convergence_studies,
+    load_mesh_convergence_study,
+    start_mesh_convergence_action,
+)
+from material_ai_workbench.periodic_sve_statistics import (
+    ACTION_ANALYZE as STATISTICS_ACTION_ANALYZE,
+    ACTION_RUN_NEXT as STATISTICS_ACTION_RUN_NEXT,
+    ACTION_RUN_REMAINING as STATISTICS_ACTION_RUN_REMAINING,
+    SVEStatisticalConfig,
+    create_sve_statistical_study,
+    list_sve_statistical_studies,
+    load_sve_statistical_study,
+    start_sve_statistical_action,
+)
+from material_ai_workbench.rve_study_service import (
+    ACTION_ANALYZE,
+    ACTION_RUN_NEXT,
+    ACTION_RUN_REMAINING,
+    ACTION_VALIDATE_PLATE,
+    RVE_STUDIES_ROOT,
+    build_rve_evidence_archive,
+    create_rve_study,
+    list_rve_studies,
+    load_rve_study,
+    plate_comparison_rows,
+    selected_model_rows,
+    start_rve_study_action,
+    unseen_material_rows,
+)
+from material_ai_workbench.rve_external_validation import (
+    RVEExternalValidationConfig,
+    create_rve_external_validation,
+    list_rve_external_validations,
+    load_rve_external_validation,
+    promote_external_validation_to_statistical_study,
+    start_rve_external_validation,
+)
+from material_ai_workbench.sve_parameter_surrogate import (
+    ACTION_ANALYZE as PARAMETER_ACTION_ANALYZE,
+    ACTION_RUN_NEXT as PARAMETER_ACTION_RUN_NEXT,
+    ACTION_RUN_REMAINING as PARAMETER_ACTION_RUN_REMAINING,
+    SVEParameterStudyConfig,
+    create_sve_parameter_study,
+    list_sve_parameter_studies,
+    load_sve_parameter_study,
+    start_sve_parameter_action,
+)
+from material_ai_workbench.sve_plate_propagation import (
+    ACTION_ANALYZE as PLATE_PROPAGATION_ACTION_ANALYZE,
+    ACTION_RUN_NEXT as PLATE_PROPAGATION_ACTION_RUN_NEXT,
+    ACTION_RUN_REMAINING as PLATE_PROPAGATION_ACTION_RUN_REMAINING,
+    SVEPlatePropagationConfig,
+    create_sve_plate_propagation,
+    list_sve_plate_propagations,
+    load_sve_plate_propagation,
+    start_sve_plate_propagation_action,
 )
 from material_ai_workbench.material_library import (
     MaterialPreset,
@@ -333,11 +411,9 @@ def _llm_config_wizard() -> tuple[LlmChatConfig, str, bool, bool]:
     )
     c0, c1 = st.columns(2)
     apply_preset_clicked = c0.button(
-        "套用提供商预设", use_container_width=True, key="llm_apply_provider"
+        "套用提供商预设", width="stretch", key="llm_apply_provider"
     )
-    test_clicked = c1.button(
-        "测试连接", use_container_width=True, key="llm_test_connection"
-    )
+    test_clicked = c1.button("测试连接", width="stretch", key="llm_test_connection")
     if apply_preset_clicked:
         preset = provider_preset(provider_key)
         st.session_state["llm_base_url"] = str(preset.get("base_url", ""))
@@ -382,12 +458,8 @@ def _llm_config_wizard() -> tuple[LlmChatConfig, str, bool, bool]:
         require_api_key=bool(llm_require_key),
     )
     b1, b2 = st.columns(2)
-    save_clicked = b1.button(
-        "保存服务配置", use_container_width=True, key="llm_save_config"
-    )
-    llm_clicked = b2.button(
-        "使用模型解析", use_container_width=True, key="ai_llm_parse"
-    )
+    save_clicked = b1.button("保存服务配置", width="stretch", key="llm_save_config")
+    llm_clicked = b2.button("使用模型解析", width="stretch", key="ai_llm_parse")
 
     if save_clicked:
         try:
@@ -431,13 +503,13 @@ def _ai_task_panel() -> None:
             key="nl_use_case_grounding",
         )
         parse_clicked = st.button(
-            "解析任务", type="primary", use_container_width=True, key="ai_parse_task"
+            "解析任务", type="primary", width="stretch", key="ai_parse_task"
         )
         with st.expander("外部语言模型（可选）", expanded=False):
             llm_config, llm_api_key_value, allow_llm, llm_clicked = _llm_config_wizard()
         allow_abaqus = st.checkbox("允许本次任务调用 Abaqus", value=False)
         execute_clicked = st.button(
-            "执行任务", use_container_width=True, key="ai_execute_training"
+            "执行任务", width="stretch", key="ai_execute_training"
         )
 
     with right:
@@ -503,7 +575,7 @@ def _ai_task_panel() -> None:
                         }
                         for item in grounded_cases
                     ],
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                 )
             else:
@@ -526,7 +598,7 @@ def _ai_task_panel() -> None:
                     }
                     for step in plan_preview.steps
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
             st.info(
@@ -570,7 +642,7 @@ def _ai_task_panel() -> None:
                     }
                     for step in plan_preview.steps
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 height=min(260, 42 + 30 * max(1, len(plan_preview.steps))),
             )
@@ -650,7 +722,7 @@ def _ai_task_panel() -> None:
                     }
                     for step in plan_preview.steps
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 height=min(260, 42 + 30 * max(1, len(plan_preview.steps))),
             )
@@ -718,7 +790,7 @@ def _render_special_ai_task(
                 }
                 for step in plan.steps
             ],
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
             height=min(260, 42 + 30 * max(1, len(plan.steps))),
         )
@@ -769,9 +841,7 @@ def _execute_ai_batch_plan(payload: dict[str, Any]) -> None:
     st.session_state["selected_batch_plan"] = str(plan.plan_dir)
     st.success(f"批量计划已创建：{plan.plan_dir}")
     st.info("本次只创建计划，没有训练样本，也没有提交 Abaqus。")
-    st.dataframe(
-        batch_sample_table_rows(plan), use_container_width=True, hide_index=True
-    )
+    st.dataframe(batch_sample_table_rows(plan), width="stretch", hide_index=True)
 
 
 def _execute_ai_case_query(payload: dict[str, Any], *, source_text: str) -> None:
@@ -801,7 +871,7 @@ def _execute_ai_case_query(payload: dict[str, Any], *, source_text: str) -> None
             }
             for row in rows
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -845,7 +915,7 @@ def _execute_ai_surrogate_training(payload: dict[str, Any]) -> None:
             }
         )
     st.success(f"已完成 {len(rows)} 个代理模型训练")
-    st.dataframe(rows, use_container_width=True, hide_index=True)
+    st.dataframe(rows, width="stretch", hide_index=True)
 
 
 def _execute_composite_ai_task(payload: dict[str, Any], *, allow_abaqus: bool) -> None:
@@ -1003,7 +1073,7 @@ def _training_panel() -> None:
             )
             recommend_clicked = st.button(
                 "生成并填入建议参数",
-                use_container_width=True,
+                width="stretch",
                 key="train_recommend_parameters",
             )
             if recommend_clicked:
@@ -1225,7 +1295,7 @@ def _training_panel() -> None:
             )
 
         run_clicked = st.button(
-            "开始训练", type="primary", use_container_width=True, key="train_run"
+            "开始训练", type="primary", width="stretch", key="train_run"
         )
 
     with right:
@@ -1300,7 +1370,7 @@ def _data_import_panel(selected_run: Path | None) -> None:
         import_upload_clicked = st.button(
             "导入上传文件",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             key="import_upload",
         )
 
@@ -1311,7 +1381,7 @@ def _data_import_panel(selected_run: Path | None) -> None:
             st.caption(f"`{abaqus_csv}`")
             import_abaqus_clicked = st.button(
                 "导入当前 Abaqus CSV",
-                use_container_width=True,
+                width="stretch",
                 key="import_current_abaqus_csv",
             )
         else:
@@ -1387,7 +1457,7 @@ def _data_import_panel(selected_run: Path | None) -> None:
                 train_from_import_clicked = st.button(
                     "从该曲线训练材料模型",
                     type="primary",
-                    use_container_width=True,
+                    width="stretch",
                     disabled=not confirm_curve_train,
                     key="import_train_curve",
                 )
@@ -1429,7 +1499,7 @@ def _data_import_panel(selected_run: Path | None) -> None:
                 )
                 validate_curve_clicked = st.button(
                     "训练并验证实验曲线",
-                    use_container_width=True,
+                    width="stretch",
                     key="import_validate_curve",
                 )
                 if validate_curve_clicked:
@@ -1516,7 +1586,7 @@ def _case_library_panel() -> None:
         scan_clicked = st.button(
             "扫描并归档案例",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             key="case_scan_archive",
         )
 
@@ -1566,7 +1636,7 @@ def _case_library_panel() -> None:
                 placeholder="逗号分隔，例如 j2, 批量导入",
                 key="case_batch_tags",
             )
-            if st.button("批量导入", use_container_width=True, key="case_batch_import"):
+            if st.button("批量导入", width="stretch", key="case_batch_import"):
                 if not batch_parent.strip():
                     st.warning("请输入父目录路径。")
                 else:
@@ -1588,7 +1658,7 @@ def _case_library_panel() -> None:
                                             }
                                             for d in dup_check
                                         ],
-                                        use_container_width=True,
+                                        width="stretch",
                                         hide_index=True,
                                         height=200,
                                     )
@@ -1623,7 +1693,7 @@ def _case_library_panel() -> None:
             key="case_dataset_training_only",
         )
         export_dataset_clicked = st.button(
-            "导出案例库训练数据集", use_container_width=True, key="case_export_dataset"
+            "导出案例库训练数据集", width="stretch", key="case_export_dataset"
         )
         if export_dataset_clicked:
             try:
@@ -1711,7 +1781,7 @@ def _case_library_panel() -> None:
                         row["类型"] = infer_case_type(case)
                     st.dataframe(
                         preview_rows,
-                        use_container_width=True,
+                        width="stretch",
                         hide_index=True,
                         height=260,
                     )
@@ -1722,7 +1792,7 @@ def _case_library_panel() -> None:
                 )
                 export_filtered_clicked = st.button(
                     "导出筛选案例数据集",
-                    use_container_width=True,
+                    width="stretch",
                     disabled=not matched_cases,
                     key="case_export_filtered_dataset",
                 )
@@ -1749,7 +1819,7 @@ def _case_library_panel() -> None:
 
         st.dataframe(
             case_table_rows(cases),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
             height=400,
         )
@@ -1790,7 +1860,7 @@ def _show_case_summary(summary: Any) -> None:
     with st.expander("案例质量体检", expanded=not quality.get("training_eligible")):
         st.dataframe(
             quality_table_rows(quality),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
         if quality.get("recommended_actions"):
@@ -1819,7 +1889,7 @@ def _show_case_summary(summary: Any) -> None:
             "单元(估算)", aggregate.get("estimated_element_count", 0)
         )
         feature_cols[3].metric("材料数", len(aggregate.get("materials", [])))
-        st.dataframe(inp_rows, use_container_width=True, hide_index=True, height=400)
+        st.dataframe(inp_rows, width="stretch", hide_index=True, height=400)
         with st.expander("INP 特征 JSON", expanded=False):
             st.json(summary.inp_features)
 
@@ -1833,7 +1903,7 @@ def _show_case_summary(summary: Any) -> None:
         result_cols[2].metric("结果行数", aggregate.get("csv_row_count", 0))
         result_cols[3].metric("Warnings", aggregate.get("warning_count", 0))
         result_cols[4].metric("Errors", aggregate.get("error_count", 0))
-        st.dataframe(result_rows, use_container_width=True, hide_index=True, height=400)
+        st.dataframe(result_rows, width="stretch", hide_index=True, height=400)
         with st.expander("结果特征 JSON", expanded=False):
             st.json(summary.result_features)
 
@@ -1859,9 +1929,7 @@ def _show_case_summary(summary: Any) -> None:
                     "目录": row.get("case_dir"),
                 }
             )
-        st.dataframe(
-            display_rows, use_container_width=True, hide_index=True, height=260
-        )
+        st.dataframe(display_rows, width="stretch", hide_index=True, height=260)
         with st.expander("相似度分项证据", expanded=False):
             for row in similar_rows:
                 st.markdown(
@@ -1877,7 +1945,7 @@ def _show_case_summary(summary: Any) -> None:
     )
     rows = file_table_rows(summary, category)
     if rows:
-        st.dataframe(rows, use_container_width=True, hide_index=True, height=400)
+        st.dataframe(rows, width="stretch", hide_index=True, height=400)
     else:
         st.info("该类别暂无文件。")
 
@@ -1906,13 +1974,11 @@ def _case_odb_extraction_panel(summary: Any) -> None:
     extraction_rows = odb_extraction_table_rows(summary)
     if extraction_rows:
         st.markdown("**ODB 深度后处理记录**")
-        st.dataframe(
-            extraction_rows, use_container_width=True, hide_index=True, height=400
-        )
+        st.dataframe(extraction_rows, width="stretch", hide_index=True, height=400)
     series_rows = odb_frame_series_table_rows(summary)
     if series_rows:
         st.markdown("**ODB 帧曲线记录**")
-        st.dataframe(series_rows, use_container_width=True, hide_index=True, height=400)
+        st.dataframe(series_rows, width="stretch", hide_index=True, height=400)
 
     odb_options = _case_odb_options(summary)
     if not odb_options:
@@ -1990,12 +2056,12 @@ def _case_odb_extraction_panel(summary: Any) -> None:
         extract_clicked = b1.button(
             "提取当前 ODB",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             key=f"case_odb_extract_{summary.case_id}",
         )
         batch_extract_clicked = b2.button(
             "批量提取全部 ODB",
-            use_container_width=True,
+            width="stretch",
             key=f"case_odb_batch_extract_{summary.case_id}",
         )
 
@@ -2069,7 +2135,7 @@ def _case_odb_extraction_panel(summary: Any) -> None:
                     st.image(
                         first_image,
                         caption="ODB S-Mises 云图",
-                        use_container_width=True,
+                        width="stretch",
                     )
                 st.rerun()
             except Exception as exc:
@@ -2127,12 +2193,12 @@ def _case_odb_extraction_panel(summary: Any) -> None:
         series_clicked = sb1.button(
             "提取当前 ODB 曲线",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             key=f"case_odb_series_extract_{summary.case_id}",
         )
         series_batch_clicked = sb2.button(
             "批量提取全部 ODB 曲线",
-            use_container_width=True,
+            width="stretch",
             key=f"case_odb_series_batch_{summary.case_id}",
         )
 
@@ -2239,7 +2305,7 @@ def _material_library_controls() -> None:
             names = list(presets)
             selected = st.selectbox("加载材料模板", names, key="library_load_name")
             if st.button(
-                "加载到训练页", use_container_width=True, key="library_load_to_training"
+                "加载到训练页", width="stretch", key="library_load_to_training"
             ):
                 for key, value in preset_to_training_state(presets[selected]).items():
                     st.session_state[key] = value
@@ -2249,9 +2315,7 @@ def _material_library_controls() -> None:
 
         st.text_input("保存为模板名", key="library_save_name")
         st.text_area("备注", key="library_notes", height=70)
-        if st.button(
-            "保存当前参数", use_container_width=True, key="library_save_current"
-        ):
+        if st.button("保存当前参数", width="stretch", key="library_save_current"):
             preset_name = st.session_state.get(
                 "library_save_name"
             ) or st.session_state.get("train_name", "material_preset")
@@ -2303,7 +2367,7 @@ def _system_diagnostics_panel() -> None:
         run_clicked = st.button(
             "运行诊断",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             key="diagnostics_run",
         )
 
@@ -2352,7 +2416,7 @@ def _system_diagnostics_panel() -> None:
             }
             for item in payload.get("checks", [])
         ]
-        st.dataframe(rows, use_container_width=True, hide_index=True, height=330)
+        st.dataframe(rows, width="stretch", hide_index=True, height=330)
         with st.expander("后续动作", expanded=overall != "ready"):
             for index, action in enumerate(payload.get("next_actions", []), 1):
                 st.write(f"{index}. {action}")
@@ -2474,14 +2538,14 @@ def _plate_hole_acceptance_panel() -> None:
         button_cols = st.columns(2)
         prepare_clicked = button_cols[0].button(
             "仅准备文件",
-            use_container_width=True,
+            width="stretch",
             key="acceptance_prepare",
         )
         solve_clicked = button_cols[1].button(
             "执行完整闭环",
             type="primary",
             disabled=not confirm_solver,
-            use_container_width=True,
+            width="stretch",
             key="acceptance_solve",
         )
 
@@ -2541,7 +2605,7 @@ def _plate_hole_acceptance_panel() -> None:
         if st.button(
             "恢复选中运行",
             disabled=not bool(selected and resume_confirm),
-            use_container_width=True,
+            width="stretch",
             key="acceptance_resume",
         ):
             try:
@@ -2590,7 +2654,7 @@ def _plate_hole_acceptance_panel() -> None:
             }
             for key, value in (manifest.get("stages") or {}).items()
         ]
-        st.dataframe(stage_rows, use_container_width=True, hide_index=True, height=300)
+        st.dataframe(stage_rows, width="stretch", hide_index=True, height=300)
 
         results = manifest.get("results") or {}
         if results:
@@ -2703,7 +2767,7 @@ def _plate_hole_batch_panel() -> None:
         create_clicked = st.button(
             "创建批量计划",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             key="plate_batch_create",
         )
         if create_clicked:
@@ -2773,18 +2837,18 @@ def _plate_hole_batch_panel() -> None:
         )
         buttons = st.columns(3)
         prepare_clicked = buttons[0].button(
-            "批量准备脚本", use_container_width=True, key="plate_batch_prepare"
+            "批量准备脚本", width="stretch", key="plate_batch_prepare"
         )
         solve_clicked = buttons[1].button(
             "运行真实求解",
             type="primary",
             disabled=not confirm_submit,
-            use_container_width=True,
+            width="stretch",
             key="plate_batch_solve",
         )
         refresh_clicked = buttons[2].button(
             "刷新数据集/模型",
-            use_container_width=True,
+            width="stretch",
             key="plate_batch_refresh_ml",
         )
 
@@ -2839,7 +2903,7 @@ def _plate_hole_batch_panel() -> None:
         )
         st.dataframe(
             rows,
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
             height=min(480, 42 + 30 * max(1, len(rows))),
         )
@@ -2882,13 +2946,11 @@ def _abaqus_mcp_panel(selected_run: Path | None) -> None:
 
         c0, c1 = st.columns(2)
         check_clicked = c0.button(
-            "检查连接", type="primary", use_container_width=True, key="mcp_check"
+            "检查连接", type="primary", width="stretch", key="mcp_check"
         )
-        stop_clicked = c1.button(
-            "停止 Bridge", use_container_width=True, key="mcp_stop"
-        )
+        stop_clicked = c1.button("停止 Bridge", width="stretch", key="mcp_stop")
         snapshot_clicked = st.button(
-            "生成会话快照", use_container_width=True, key="mcp_snapshot"
+            "生成会话快照", width="stretch", key="mcp_snapshot"
         )
 
         st.divider()
@@ -2900,7 +2962,7 @@ def _abaqus_mcp_panel(selected_run: Path | None) -> None:
             "Abaqus 当前工作目录", value=str(default_workdir), key="mcp_workdir"
         )
         set_workdir_clicked = st.button(
-            "设置 Abaqus 工作目录", use_container_width=True, key="mcp_set_workdir"
+            "设置 Abaqus 工作目录", width="stretch", key="mcp_set_workdir"
         )
 
         st.divider()
@@ -2969,15 +3031,9 @@ def _abaqus_mcp_panel(selected_run: Path | None) -> None:
         st.divider()
         st.markdown("**模型与 Job**")
         c1, c2, c3 = st.columns(3)
-        model_clicked = c1.button(
-            "读取模型", use_container_width=True, key="mcp_read_model"
-        )
-        jobs_clicked = c2.button(
-            "读取 Job", use_container_width=True, key="mcp_read_jobs"
-        )
-        monitor_clicked = c3.button(
-            "监控 Job", use_container_width=True, key="mcp_monitor_job"
-        )
+        model_clicked = c1.button("读取模型", width="stretch", key="mcp_read_model")
+        jobs_clicked = c2.button("读取 Job", width="stretch", key="mcp_read_jobs")
+        monitor_clicked = c3.button("监控 Job", width="stretch", key="mcp_monitor_job")
 
         if model_clicked:
             try:
@@ -2999,7 +3055,7 @@ def _abaqus_mcp_panel(selected_run: Path | None) -> None:
         submit_clicked = st.button(
             "提交并等待 Job 完成",
             disabled=not bool(selected_job and confirm_submit),
-            use_container_width=True,
+            width="stretch",
             key="mcp_submit_job",
         )
 
@@ -3022,7 +3078,7 @@ def _abaqus_mcp_panel(selected_run: Path | None) -> None:
             with st.expander("模型信息 JSON", expanded=False):
                 st.json(st.session_state["mcp_model_info"])
         if jobs:
-            st.dataframe(jobs, use_container_width=True, hide_index=True, height=400)
+            st.dataframe(jobs, width="stretch", hide_index=True, height=400)
 
         st.divider()
         st.markdown("**ODB 与视口**")
@@ -3039,10 +3095,10 @@ def _abaqus_mcp_panel(selected_run: Path | None) -> None:
         )
         c4, c5 = st.columns(2)
         inspect_odb_clicked = c4.button(
-            "读取 ODB 元数据", use_container_width=True, key="mcp_inspect_odb"
+            "读取 ODB 元数据", width="stretch", key="mcp_inspect_odb"
         )
         capture_clicked = c5.button(
-            "抓取当前视口", use_container_width=True, key="mcp_capture_viewport"
+            "抓取当前视口", width="stretch", key="mcp_capture_viewport"
         )
 
         if inspect_odb_clicked:
@@ -3073,7 +3129,7 @@ def _abaqus_mcp_panel(selected_run: Path | None) -> None:
                 st.error(f"抓取视口失败：{exc}")
         viewport = st.session_state.get("mcp_last_viewport")
         if viewport and Path(viewport).exists():
-            st.image(viewport, caption="Abaqus 当前视口", use_container_width=True)
+            st.image(viewport, caption="Abaqus 当前视口", width="stretch")
 
         if snapshot_clicked:
             with st.spinner("正在生成 Abaqus MCP 会话快照..."):
@@ -3086,7 +3142,7 @@ def _abaqus_mcp_panel(selected_run: Path | None) -> None:
                 st.image(
                     str(snapshot.viewport_path),
                     caption="会话快照视口",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
 
@@ -3113,11 +3169,9 @@ def _abaqus_panel(selected_run: Path | None) -> None:
             st.caption(f"当前路径: `{abaqus_bat_stripped}`")
 
         c1, c2 = st.columns(2)
-        prepare_clicked = c1.button(
-            "准备目录", use_container_width=True, key="abaqus_prepare"
-        )
+        prepare_clicked = c1.button("准备目录", width="stretch", key="abaqus_prepare")
         run_clicked = c2.button(
-            "运行 Abaqus", type="primary", use_container_width=True, key="abaqus_run"
+            "运行 Abaqus", type="primary", width="stretch", key="abaqus_run"
         )
         st.divider()
         _abaqus_job_queue_panel(run_dir)
@@ -3224,13 +3278,11 @@ def _abaqus_job_queue_panel(default_run_dir: Path | None) -> None:
     queue = JobQueue(abaqus_bat=Path(queue_abaqus))
     b1, b2, b3 = st.columns(3)
     submit_clicked = b1.button(
-        "加入队列", type="primary", use_container_width=True, key="queue_submit"
+        "加入队列", type="primary", width="stretch", key="queue_submit"
     )
-    process_clicked = b2.button(
-        "处理下一个", use_container_width=True, key="queue_process_next"
-    )
+    process_clicked = b2.button("处理下一个", width="stretch", key="queue_process_next")
     clear_clicked = b3.button(
-        "清理已完成", use_container_width=True, key="queue_clear_completed"
+        "清理已完成", width="stretch", key="queue_clear_completed"
     )
 
     if submit_clicked:
@@ -3290,13 +3342,13 @@ def _abaqus_job_queue_panel(default_run_dir: Path | None) -> None:
             }
         )
     if rows:
-        st.dataframe(rows, use_container_width=True, hide_index=True, height=260)
+        st.dataframe(rows, width="stretch", hide_index=True, height=260)
         for job in queue.list_jobs():
             with st.expander(f"{job.name} / {job.status}", expanded=False):
                 c1, c2 = st.columns(2)
                 retry_clicked = c1.button(
                     "重试失败 Job",
-                    use_container_width=True,
+                    width="stretch",
                     disabled=job.status != "failed",
                     key=f"queue_retry_{job.job_id}",
                 )
@@ -3307,7 +3359,7 @@ def _abaqus_job_queue_panel(default_run_dir: Path | None) -> None:
                     except Exception as exc:
                         st.error(f"重试失败：{exc}")
                 if c2.button(
-                    "查看日志", use_container_width=True, key=f"queue_log_{job.job_id}"
+                    "查看日志", width="stretch", key=f"queue_log_{job.job_id}"
                 ):
                     st.session_state["queue_log_job_id"] = job.job_id
                 if st.session_state.get("queue_log_job_id") == job.job_id:
@@ -3334,14 +3386,2129 @@ def _abaqus_job_queue_panel(default_run_dir: Path | None) -> None:
                     }
                     for row in reversed(history[-50:])
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 height=320,
             )
 
 
 def _composite_panel() -> None:
-    st.subheader("复合材料 RVE + 带孔板验证")
+    st.subheader("复合材料 FE-ML 工作台")
+    st.caption(
+        "从微观有限元标签、质量门和代理模型选择，到未见结构预测与 Abaqus 宏观传播验证。"
+    )
+    evidence_tab, research_tab, case_tab = st.tabs(
+        ["验证总览", "研究流水线", "单个 RVE 与带孔板"]
+    )
+    with evidence_tab:
+        _composite_release_evidence_panel()
+    with research_tab:
+        _rve_study_panel()
+    with case_tab:
+        _composite_case_panel()
+
+
+def _composite_release_evidence_panel() -> None:
+    evidence = load_release_evidence()
+    summary = evidence["summary"]
+    gates = evidence["gates"]
+
+    st.markdown(f"### v{evidence['release']} 复合材料代理模型闭环")
+    st.caption(evidence["one_sentence"])
+
+    metrics = st.columns(4)
+    metrics[0].metric("真实 Abaqus Job", int(summary["real_abaqus_jobs"]))
+    metrics[1].metric("参数 SVE", int(summary["parameter_sve_count"]))
+    metrics[2].metric("预测工程常数", int(summary["predicted_engineering_constants"]))
+    metrics[3].metric("三维对照 Job", int(summary["paired_plate_jobs"]))
+
+    st.success("外部文献、隔离参数预测和三维结构传播三道质量门均已通过。")
+    st.dataframe(
+        [
+            {
+                "阶段": gate["label"],
+                "证据": gate["evidence"],
+                "核心指标": gate["headline_metric"],
+                "实测 / 门限": (
+                    f"{float(gate['observed']):.3f}{gate['unit']} / "
+                    f"≤{float(gate['tolerance']):.1f}{gate['unit']}"
+                ),
+            }
+            for gate in gates
+        ],
+        width="stretch",
+        hide_index=True,
+        height=180,
+    )
+
+    chart_rows = [
+        {
+            "指标": gate["label"],
+            "实测误差": float(gate["observed"]),
+            "质量门": float(gate["tolerance"]),
+        }
+        for gate in gates
+    ]
+    st.bar_chart(
+        chart_rows,
+        x="指标",
+        y=["实测误差", "质量门"],
+        x_label=None,
+        y_label="相对误差 (%)",
+        color=["#16836F", "#AAB3BB"],
+        stack=False,
+        width="stretch",
+        height=280,
+    )
+
+    st.warning(evidence["claim_boundary"])
+    with st.expander("已知风险与公开来源", expanded=False):
+        st.write(evidence["known_risk"])
+        st.markdown("**补充验证结果**")
+        for gate in gates:
+            st.markdown(f"- **{gate['label']}**：{gate['secondary_metric']}")
+        st.markdown("**公开来源**")
+        for source in evidence["source_links"]:
+            st.markdown(f"- [{source['label']}]({source['url']})")
+
+
+def _rve_study_panel() -> None:
+    st.markdown("### RVE 代理模型研究")
+    st.caption(
+        "12 个三维两相 RVE × 6 个严格周期边界工况。"
+        "训练组使用 4/9 根纤维，外部测试组使用未见的 16 根纤维。"
+    )
+    st.info(
+        "当前闭环验证的是软件、有限元标签和机器学习方法链；"
+        "规则阵列小样本不能替代随机 SVE、网格收敛或独立实验验证。"
+    )
+
+    with st.expander("新建研究计划", expanded=False):
+        with st.form("create_rve_research_form"):
+            name = st.text_input(
+                "研究名称",
+                value="pathan_regular_array_elastic_pilot",
+                help="创建计划不会立即提交 Abaqus。",
+            )
+            material_left, material_right = st.columns(2)
+            fiber_e = material_left.number_input(
+                "纤维弹性模量 (MPa)",
+                min_value=100.0,
+                value=30_000.0,
+                step=1_000.0,
+            )
+            fiber_nu = material_left.number_input(
+                "纤维泊松比",
+                min_value=0.0,
+                max_value=0.49,
+                value=0.20,
+                step=0.01,
+            )
+            matrix_e = material_right.number_input(
+                "基体弹性模量 (MPa)",
+                min_value=10.0,
+                value=3_000.0,
+                step=100.0,
+            )
+            matrix_nu = material_right.number_input(
+                "基体泊松比",
+                min_value=0.0,
+                max_value=0.49,
+                value=0.30,
+                step=0.01,
+            )
+            mesh_left, mesh_mid, mesh_right = st.columns(3)
+            transverse_mesh = mesh_left.number_input(
+                "横截面网格 ny=nz",
+                min_value=8,
+                max_value=80,
+                value=18,
+                step=2,
+            )
+            cpus = mesh_mid.number_input(
+                "Abaqus CPUs",
+                min_value=1,
+                max_value=32,
+                value=4,
+                step=1,
+            )
+            seed = mesh_right.number_input(
+                "随机种子",
+                min_value=1,
+                max_value=999_999_999,
+                value=20260724,
+                step=1,
+            )
+            created = st.form_submit_button(
+                "创建研究计划",
+                type="primary",
+                width="stretch",
+            )
+        if created:
+            try:
+                snapshot = create_rve_study(
+                    RVEPilotConfig(
+                        name=name,
+                        output_dir=RVE_STUDIES_ROOT,
+                        fiber_e_mpa=float(fiber_e),
+                        fiber_nu=float(fiber_nu),
+                        matrix_e_mpa=float(matrix_e),
+                        matrix_nu=float(matrix_nu),
+                        micro_ny=int(transverse_mesh),
+                        micro_nz=int(transverse_mesh),
+                        cpus=int(cpus),
+                        random_seed=int(seed),
+                        run_plate_validation=False,
+                    )
+                )
+                st.session_state["selected_rve_study"] = str(snapshot.run_dir)
+                st.success(f"研究计划已创建：{snapshot.run_dir.name}")
+                st.rerun()
+            except Exception as exc:
+                st.error(f"创建研究计划失败：{exc}")
+
+    studies = list_rve_studies(RVE_STUDIES_ROOT)
+    if not studies:
+        st.warning("还没有 RVE 研究计划。请先新建计划。")
+        return
+
+    options = [str(path) for path in studies]
+    selected = st.session_state.get("selected_rve_study")
+    selected_index = options.index(selected) if selected in options else 0
+    selector, refresh = st.columns([0.82, 0.18])
+    chosen = selector.selectbox(
+        "选择研究",
+        options,
+        index=selected_index,
+        format_func=lambda item: Path(item).name,
+        key="rve_study_selector",
+    )
+    refresh.button(
+        "刷新状态",
+        width="stretch",
+        key="refresh_rve_study",
+    )
+    st.session_state["selected_rve_study"] = chosen
+    try:
+        snapshot = load_rve_study(chosen)
+    except Exception as exc:
+        st.error(f"读取研究状态失败：{exc}")
+        return
+
+    progress_cols = st.columns(5)
+    progress_cols[0].metric("样本进度", f"{snapshot.completed_count}/12")
+    progress_cols[1].metric("质量门通过", snapshot.accepted_count)
+    progress_cols[2].metric("训练标签", snapshot.accepted_training_count)
+    progress_cols[3].metric("外部测试", snapshot.accepted_external_count)
+    progress_cols[4].metric("剩余样本", snapshot.remaining_count)
+    st.progress(snapshot.progress_fraction)
+    st.caption(
+        f"研究目录：`{snapshot.run_dir}` | "
+        f"每个 RVE 包含 6 个 Abaqus 工况，共计划 {snapshot.total_samples * 6} 个工况。"
+    )
+
+    action = snapshot.action
+    action_state = action.get("status", "idle")
+    if action_state in {"queued", "running"}:
+        st.info(
+            f"后台任务：{action.get('action_label', action.get('action'))} | "
+            f"状态：{action_state} | 开始：{action.get('started_at') or '等待中'}"
+        )
+    elif action_state == "completed":
+        st.success(
+            f"最近任务已完成：{action.get('action_label', action.get('action'))} | "
+            f"{action.get('finished_at', '')}"
+        )
+    elif action_state in {"failed", "interrupted"}:
+        st.error(
+            f"最近任务状态：{action_state} | "
+            f"{action.get('error', '请检查任务状态后继续运行。')}"
+        )
+
+    active = snapshot.action_is_active
+    first_action_row = st.columns(2)
+    run_next = first_action_row[0].button(
+        "后台运行下一个 RVE 样本",
+        width="stretch",
+        disabled=active or snapshot.remaining_count == 0,
+        key="rve_run_next",
+    )
+    run_remaining = first_action_row[1].button(
+        "后台运行全部剩余样本",
+        width="stretch",
+        disabled=active or snapshot.remaining_count == 0,
+        key="rve_run_remaining",
+    )
+    second_action_row = st.columns(2)
+    analyze = second_action_row[0].button(
+        "训练并评估代理模型",
+        width="stretch",
+        disabled=active or not snapshot.can_analyze,
+        key="rve_analyze",
+    )
+    validate_plate = second_action_row[1].button(
+        "运行带孔板传播验证",
+        width="stretch",
+        disabled=active or not snapshot.can_validate_plate,
+        key="rve_validate_plate",
+    )
+    requested_action = next(
+        (
+            action_name
+            for clicked, action_name in (
+                (run_next, ACTION_RUN_NEXT),
+                (run_remaining, ACTION_RUN_REMAINING),
+                (analyze, ACTION_ANALYZE),
+                (validate_plate, ACTION_VALIDATE_PLATE),
+            )
+            if clicked
+        ),
+        None,
+    )
+    if requested_action:
+        try:
+            started = start_rve_study_action(snapshot.run_dir, requested_action)
+            st.success(
+                f"后台任务已启动：{started.get('action_label', requested_action)}。"
+                "可继续浏览页面，稍后点击刷新状态。"
+            )
+            st.rerun()
+        except Exception as exc:
+            st.error(f"后台任务启动失败：{exc}")
+
+    status_labels = {
+        "pending": "待运行",
+        "completed": "完成且通过",
+        "quality_rejected": "完成但质量门拒绝",
+        "failed": "失败，可续跑",
+    }
+    sample_rows = [
+        {
+            "sample": row.get("sample_id"),
+            "用途": "训练" if row.get("split") == "training" else "外部测试",
+            "纤维数": row.get("fiber_count"),
+            "目标 Vf": row.get("target_vf"),
+            "状态": status_labels.get(
+                str(row.get("status", "pending")),
+                row.get("status"),
+            ),
+            "可训练": bool(row.get("accepted_for_training")),
+            "求解状态": row.get("solver_status", ""),
+            "错误": row.get("error", ""),
+        }
+        for row in snapshot.samples
+    ]
+    with st.expander("12 个 RVE 样本与质量门状态", expanded=True):
+        st.dataframe(
+            sample_rows,
+            width="stretch",
+            hide_index=True,
+            height=430,
+        )
+
+    model_rows = selected_model_rows(snapshot.metrics)
+    if model_rows:
+        st.markdown("#### 模型选择与外部测试")
+        st.caption(
+            "模型只按训练组 LOOCV RMSE 选择；未见 16 纤维组不参与 PCA、选模或参数拟合。"
+        )
+        st.dataframe(
+            model_rows,
+            width="stretch",
+            hide_index=True,
+            height=355,
+        )
+        prediction_plot = snapshot.run_dir / "selected_model_prediction_vs_truth.png"
+        if prediction_plot.is_file():
+            st.image(
+                str(prediction_plot),
+                caption="E2、E3、G23 选中模型：训练 OOF 与未见结构预测",
+                width="stretch",
+            )
+
+    material_rows = unseen_material_rows(snapshot.unseen_prediction)
+    if material_rows:
+        st.markdown("#### 未见微结构的九常数材料卡")
+        unseen = snapshot.unseen_prediction
+        st.caption(
+            f"样本 `{unseen.get('sample_id')}` | "
+            f"训练阶段未见纤维数 `{unseen.get('fiber_count')}` | "
+            f"实际 Vf `{_fmt_metric(unseen.get('actual_vf'))}`"
+        )
+        st.dataframe(
+            material_rows,
+            width="stretch",
+            hide_index=True,
+            height=355,
+        )
+
+    plate_rows = plate_comparison_rows(snapshot.plate_validation)
+    if plate_rows:
+        st.markdown("#### Abaqus 三维带孔板传播验证")
+        st.caption(
+            "代理材料卡与该外部 RVE 真值材料卡进入相同板模型。"
+            "位移受边界条件控制，重点解释孔区应力与加载端反力。"
+        )
+        st.dataframe(
+            plate_rows,
+            width="stretch",
+            hide_index=True,
+            height=255,
+        )
+
+    report_path = snapshot.run_dir / "pathan_method_comparison_cn.md"
+    if report_path.is_file():
+        with st.expander("自动生成的中文研究报告", expanded=False):
+            st.markdown(report_path.read_text(encoding="utf-8"))
+
+    try:
+        evidence = build_rve_evidence_archive(snapshot.run_dir)
+        st.download_button(
+            "下载可审计证据包",
+            data=evidence,
+            file_name=f"{snapshot.run_dir.name}_evidence.zip",
+            mime="application/zip",
+            width="stretch",
+            key="download_rve_evidence",
+        )
+        st.caption(
+            "证据包包含计划、质量门、数据集、模型指标、预测和报告；"
+            "不包含 ODB、CAE、INP 或 pickle。"
+        )
+    except Exception as exc:
+        st.warning(f"证据包暂时无法生成：{exc}")
+
+    st.divider()
+    with st.expander("阶段 2：随机周期 SVE 生成器", expanded=False):
+        st.caption(
+            "生成二维随机圆纤维相图；采用周期最小镜像距离检查跨边界重叠。"
+            "几何可进一步挤出为显式三维纤维/基体网格，并通过六工况 "
+            "Abaqus PBC 均匀化生成弹性训练标签。"
+        )
+        with st.form("periodic_sve_form"):
+            sve_cols = st.columns(4)
+            sve_vf = sve_cols[0].number_input(
+                "目标 Vf",
+                min_value=0.05,
+                max_value=0.55,
+                value=0.30,
+                step=0.01,
+            )
+            sve_fibers = sve_cols[1].number_input(
+                "纤维数",
+                min_value=4,
+                max_value=100,
+                value=20,
+                step=1,
+            )
+            sve_raster = sve_cols[2].selectbox(
+                "相图分辨率",
+                options=[64, 128, 256],
+                index=1,
+            )
+            sve_seed = sve_cols[3].number_input(
+                "随机种子",
+                min_value=1,
+                max_value=999_999_999,
+                value=20260726,
+                step=1,
+            )
+            generate_sve = st.form_submit_button(
+                "生成随机周期 SVE",
+                type="primary",
+                width="stretch",
+            )
+        if generate_sve:
+            try:
+                result = generate_periodic_sve(
+                    PeriodicSVEConfig(
+                        output_dir=PERIODIC_SVE_ROOT,
+                        target_vf=float(sve_vf),
+                        fiber_count=int(sve_fibers),
+                        raster_size=int(sve_raster),
+                        random_seed=int(sve_seed),
+                    )
+                )
+                st.session_state["selected_periodic_sve"] = str(result.run_dir)
+                st.success(f"SVE 已生成：{result.run_dir.name}")
+            except Exception as exc:
+                st.error(f"随机周期 SVE 生成失败：{exc}")
+
+        available_sves = (
+            sorted(
+                (
+                    path
+                    for path in PERIODIC_SVE_ROOT.iterdir()
+                    if path.is_dir() and (path / "periodic_sve_layout.json").is_file()
+                ),
+                key=lambda path: (path.stat().st_mtime, path.name),
+                reverse=True,
+            )
+            if PERIODIC_SVE_ROOT.is_dir()
+            else []
+        )
+        selected_sve = st.session_state.get("selected_periodic_sve")
+        if available_sves:
+            selected_path = Path(selected_sve) if selected_sve else None
+            default_index = (
+                available_sves.index(selected_path)
+                if selected_path in available_sves
+                else 0
+            )
+            selected_sve_path = st.selectbox(
+                "选择已有随机周期 SVE",
+                options=available_sves,
+                index=default_index,
+                format_func=lambda path: path.name,
+                key="periodic_sve_selector",
+            )
+            selected_sve = str(selected_sve_path)
+            st.session_state["selected_periodic_sve"] = selected_sve
+        if selected_sve:
+            sve_root = Path(selected_sve)
+            layout_path = sve_root / "periodic_sve_layout.json"
+            preview_path = sve_root / "periodic_sve_preview.png"
+            feature_path = sve_root / "two_point_features.npz"
+            phase_path = sve_root / "phase_map.csv"
+            if layout_path.is_file():
+                layout = json.loads(layout_path.read_text(encoding="utf-8"))
+                quality = layout.get("quality", {})
+                sve_metrics = st.columns(4)
+                sve_metrics[0].metric(
+                    "分析 Vf",
+                    _fmt_metric(quality.get("analytical_vf")),
+                )
+                sve_metrics[1].metric(
+                    "相图 Vf",
+                    _fmt_metric(quality.get("raster_vf")),
+                )
+                sve_metrics[2].metric(
+                    "最小表面间隙",
+                    _fmt_metric(quality.get("minimum_surface_gap")),
+                )
+                sve_metrics[3].metric(
+                    "跨边界无重叠",
+                    "通过" if quality.get("no_overlap") else "不通过",
+                )
+                if preview_path.is_file():
+                    st.image(
+                        str(preview_path),
+                        caption="随机周期纤维 SVE；边界处纤维在对边连续",
+                        width="stretch",
+                    )
+                download_cols = st.columns(3)
+                download_cols[0].download_button(
+                    "下载相图 CSV",
+                    data=phase_path.read_bytes(),
+                    file_name="phase_map.csv",
+                    mime="text/csv",
+                    width="stretch",
+                )
+                download_cols[1].download_button(
+                    "下载布局 JSON",
+                    data=layout_path.read_bytes(),
+                    file_name="periodic_sve_layout.json",
+                    mime="application/json",
+                    width="stretch",
+                )
+                download_cols[2].download_button(
+                    "下载二点相关特征",
+                    data=feature_path.read_bytes(),
+                    file_name="two_point_features.npz",
+                    mime="application/octet-stream",
+                    width="stretch",
+                )
+                st.caption(f"`{sve_root}`")
+
+                st.divider()
+                st.markdown("#### Abaqus 显式微观标签")
+                st.caption(
+                    "准备操作只生成可审查的 INP；求解操作在后台顺序执行 "
+                    "EXX/EYY/EZZ/GXY/GXZ/GYZ，并用 IVOL 体积平均重构刚度。"
+                )
+                with st.form("periodic_sve_abaqus_prepare_form"):
+                    abaqus_cols = st.columns(4)
+                    solver_elements = abaqus_cols[0].selectbox(
+                        "横向网格",
+                        options=[16, 24, 32, 48, 64],
+                        index=1,
+                    )
+                    solver_cpus = abaqus_cols[1].number_input(
+                        "CPU",
+                        min_value=1,
+                        max_value=16,
+                        value=2,
+                        step=1,
+                    )
+                    solver_fiber_e = abaqus_cols[2].number_input(
+                        "纤维 E (MPa)",
+                        min_value=1_000.0,
+                        max_value=1_000_000.0,
+                        value=230_000.0,
+                        step=1_000.0,
+                    )
+                    solver_matrix_e = abaqus_cols[3].number_input(
+                        "基体 E (MPa)",
+                        min_value=100.0,
+                        max_value=100_000.0,
+                        value=3_500.0,
+                        step=100.0,
+                    )
+                    prepare_sve_abaqus = st.form_submit_button(
+                        "准备六工况 Abaqus 模型",
+                        type="primary",
+                        width="stretch",
+                    )
+                if prepare_sve_abaqus:
+                    try:
+                        prepared = prepare_periodic_sve_abaqus(
+                            PeriodicSVEAbaqusConfig(
+                                source_sve_dir=sve_root,
+                                transverse_elements=int(solver_elements),
+                                extrusion_elements=2,
+                                fiber_e=float(solver_fiber_e),
+                                matrix_e=float(solver_matrix_e),
+                                cpus=int(solver_cpus),
+                            )
+                        )
+                        st.session_state["selected_periodic_sve_abaqus_run"] = str(
+                            prepared.run_dir
+                        )
+                        st.success(f"六工况已准备：{prepared.run_dir.name}")
+                    except Exception as exc:
+                        st.error(f"Abaqus SVE 模型准备失败：{exc}")
+
+                abaqus_runs = list_periodic_sve_abaqus_runs(sve_root)
+                if abaqus_runs:
+                    selected_run_value = st.session_state.get(
+                        "selected_periodic_sve_abaqus_run"
+                    )
+                    selected_run_path = (
+                        Path(selected_run_value) if selected_run_value else None
+                    )
+                    run_index = (
+                        abaqus_runs.index(selected_run_path)
+                        if selected_run_path in abaqus_runs
+                        else 0
+                    )
+                    selected_run = st.selectbox(
+                        "选择 Abaqus 标签运行",
+                        options=abaqus_runs,
+                        index=run_index,
+                        format_func=lambda path: path.name,
+                        key="periodic_sve_abaqus_run_selector",
+                    )
+                    st.session_state["selected_periodic_sve_abaqus_run"] = str(
+                        selected_run
+                    )
+                    abaqus_run = load_periodic_sve_abaqus_run(selected_run)
+                    task = load_periodic_sve_task_status(selected_run)
+                    run_summary = abaqus_run.summary
+                    run_mesh = run_summary.get("phase_quality", {}).get("mesh", {})
+                    run_gates = run_summary.get("quality_gates", {})
+                    run_metrics = st.columns(4)
+                    run_metrics[0].metric(
+                        "运行状态",
+                        str(run_summary.get("status", "unknown")),
+                    )
+                    run_metrics[1].metric(
+                        "显式单元",
+                        str(run_mesh.get("element_count", "N/A")),
+                    )
+                    run_metrics[2].metric(
+                        "六工况",
+                        "完成" if run_gates.get("six_jobs_completed") else "待运行",
+                    )
+                    run_metrics[3].metric(
+                        "训练标签",
+                        (
+                            "可用"
+                            if run_gates.get("pilot_training_label_ready")
+                            else "不可用"
+                        ),
+                    )
+
+                    task_active = task.get("status") in {"queued", "running"}
+                    action_cols = st.columns([0.72, 0.28])
+                    solve_clicked = action_cols[0].button(
+                        "后台运行六工况并提取标签",
+                        type="primary",
+                        width="stretch",
+                        disabled=bool(
+                            task_active or run_summary.get("abaqus_labels_available")
+                        ),
+                        key="solve_periodic_sve_abaqus",
+                    )
+                    refresh_clicked = action_cols[1].button(
+                        "刷新状态",
+                        width="stretch",
+                        key="refresh_periodic_sve_abaqus",
+                    )
+                    if solve_clicked:
+                        try:
+                            start_periodic_sve_solve(selected_run)
+                            st.success(
+                                "后台求解已启动；页面可以继续使用，稍后刷新状态。"
+                            )
+                        except Exception as exc:
+                            st.error(f"后台求解启动失败：{exc}")
+                    if refresh_clicked:
+                        st.rerun()
+                    if task.get("status") not in {"idle", None}:
+                        st.info(
+                            "后台任务："
+                            f"{task.get('status')}；"
+                            f"开始：{task.get('started_at') or '尚未开始'}；"
+                            f"结束：{task.get('finished_at') or '尚未结束'}"
+                        )
+                        if task.get("error"):
+                            st.error(task["error"])
+
+                    properties = run_summary.get("homogenized_properties", {})
+                    if properties:
+                        constant_rows = [
+                            {
+                                "工程常数": key,
+                                "Abaqus 均匀化结果": properties.get(key),
+                                "单位": "-" if key.startswith("nu") else "MPa",
+                            }
+                            for key in (
+                                "E1",
+                                "E2",
+                                "E3",
+                                "nu12",
+                                "nu13",
+                                "nu23",
+                                "G12",
+                                "G13",
+                                "G23",
+                            )
+                        ]
+                        st.dataframe(
+                            constant_rows,
+                            width="stretch",
+                            hide_index=True,
+                            height=355,
+                        )
+                        st.caption(
+                            "当前为单一网格分辨率的试验性 FE 标签；"
+                            "生产标签仍需网格收敛、统计收敛与外部验证。"
+                        )
+                    report_path = abaqus_run.report_path
+                    if report_path.is_file():
+                        with st.expander(
+                            "随机 SVE Abaqus 标签报告",
+                            expanded=False,
+                        ):
+                            st.markdown(report_path.read_text(encoding="utf-8"))
+                    if abaqus_run.dataset_csv_path.is_file():
+                        st.download_button(
+                            "下载机器学习标签行 CSV",
+                            data=abaqus_run.dataset_csv_path.read_bytes(),
+                            file_name=abaqus_run.dataset_csv_path.name,
+                            mime="text/csv",
+                            width="stretch",
+                            key="download_periodic_sve_label_row",
+                        )
+
+                with st.expander(
+                    "阶段 3：Abaqus 网格收敛研究",
+                    expanded=False,
+                ):
+                    st.caption(
+                        "同一随机 SVE、同一材料参数分别运行多个横向网格。"
+                        "只有最细两级满足预先声明的模量、泊松比和 Vf 阈值，"
+                        "才把最细网格标签升级为具有网格收敛证据的标签。"
+                    )
+                    with st.form("periodic_sve_convergence_create_form"):
+                        convergence_cols = st.columns(4)
+                        convergence_resolutions = convergence_cols[0].multiselect(
+                            "网格级别",
+                            options=[16, 24, 32, 48, 64],
+                            default=[16, 24, 32, 48],
+                        )
+                        convergence_cpus = convergence_cols[1].number_input(
+                            "每个 Job CPU",
+                            min_value=1,
+                            max_value=16,
+                            value=2,
+                            step=1,
+                        )
+                        convergence_modulus_tol = convergence_cols[2].number_input(
+                            "模量阈值 (%)",
+                            min_value=0.1,
+                            max_value=20.0,
+                            value=5.0,
+                            step=0.5,
+                        )
+                        convergence_vf_tol = convergence_cols[3].number_input(
+                            "Vf 绝对阈值",
+                            min_value=0.001,
+                            max_value=0.05,
+                            value=0.01,
+                            step=0.001,
+                            format="%.3f",
+                        )
+                        create_convergence = st.form_submit_button(
+                            "创建网格收敛研究",
+                            type="primary",
+                            width="stretch",
+                        )
+                    if create_convergence:
+                        try:
+                            convergence_study = create_mesh_convergence_study(
+                                MeshConvergenceConfig(
+                                    source_sve_dir=sve_root,
+                                    resolutions=tuple(
+                                        int(value) for value in convergence_resolutions
+                                    ),
+                                    cpus=int(convergence_cpus),
+                                    modulus_tolerance_percent=float(
+                                        convergence_modulus_tol
+                                    ),
+                                    volume_fraction_tolerance=float(convergence_vf_tol),
+                                )
+                            )
+                            st.session_state["selected_sve_convergence_study"] = str(
+                                convergence_study.study_dir
+                            )
+                            st.success("收敛研究已创建；匹配的已完成标签会自动复用。")
+                        except Exception as exc:
+                            st.error(f"创建网格收敛研究失败：{exc}")
+
+                    convergence_studies = list_mesh_convergence_studies(sve_root)
+                    if convergence_studies:
+                        selected_convergence_value = st.session_state.get(
+                            "selected_sve_convergence_study"
+                        )
+                        selected_convergence_path = (
+                            Path(selected_convergence_value)
+                            if selected_convergence_value
+                            else None
+                        )
+                        convergence_index = (
+                            convergence_studies.index(selected_convergence_path)
+                            if selected_convergence_path in convergence_studies
+                            else 0
+                        )
+                        selected_convergence = st.selectbox(
+                            "选择收敛研究",
+                            options=convergence_studies,
+                            index=convergence_index,
+                            format_func=lambda path: path.name,
+                            key="periodic_sve_convergence_selector",
+                        )
+                        st.session_state["selected_sve_convergence_study"] = str(
+                            selected_convergence
+                        )
+                        convergence_study = load_mesh_convergence_study(
+                            selected_convergence
+                        )
+                        convergence_result = convergence_study.result
+                        convergence_metrics = st.columns(4)
+                        convergence_metrics[0].metric(
+                            "网格进度",
+                            (
+                                f"{convergence_study.completed_count}/"
+                                f"{convergence_study.total_levels}"
+                            ),
+                        )
+                        convergence_metrics[1].metric(
+                            "剩余级别",
+                            str(convergence_study.remaining_count),
+                        )
+                        convergence_metrics[2].metric(
+                            "收敛结论",
+                            str(convergence_result.get("status", "待分析")),
+                        )
+                        convergence_metrics[3].metric(
+                            "网格证据",
+                            (
+                                "通过"
+                                if convergence_result.get("mesh_convergence_verified")
+                                else "未通过/待分析"
+                            ),
+                        )
+                        level_rows = [
+                            {
+                                "网格": row.get("resolution"),
+                                "状态": row.get("status"),
+                                "复用历史结果": row.get("reused_existing_run"),
+                                "开始": row.get("started_at"),
+                                "结束": row.get("finished_at"),
+                                "错误": row.get("error"),
+                            }
+                            for row in convergence_study.levels
+                        ]
+                        st.dataframe(
+                            level_rows,
+                            width="stretch",
+                            hide_index=True,
+                            height=180,
+                        )
+                        convergence_task_active = convergence_study.task_is_active
+                        convergence_buttons = st.columns(4)
+                        run_next_convergence = convergence_buttons[0].button(
+                            "后台运行下一级",
+                            width="stretch",
+                            disabled=bool(
+                                convergence_task_active
+                                or convergence_study.remaining_count <= 0
+                            ),
+                            key="run_next_sve_convergence",
+                        )
+                        run_all_convergence = convergence_buttons[1].button(
+                            "后台运行全部",
+                            type="primary",
+                            width="stretch",
+                            disabled=bool(
+                                convergence_task_active
+                                or convergence_study.remaining_count <= 0
+                            ),
+                            key="run_all_sve_convergence",
+                        )
+                        analyze_convergence = convergence_buttons[2].button(
+                            "重新分析",
+                            width="stretch",
+                            disabled=bool(
+                                convergence_task_active
+                                or convergence_study.remaining_count > 0
+                            ),
+                            key="analyze_sve_convergence",
+                        )
+                        refresh_convergence = convergence_buttons[3].button(
+                            "刷新",
+                            width="stretch",
+                            key="refresh_sve_convergence",
+                        )
+                        try:
+                            if run_next_convergence:
+                                start_mesh_convergence_action(
+                                    selected_convergence,
+                                    CONVERGENCE_ACTION_RUN_NEXT,
+                                )
+                                st.success("下一级网格已在后台启动。")
+                            elif run_all_convergence:
+                                start_mesh_convergence_action(
+                                    selected_convergence,
+                                    CONVERGENCE_ACTION_RUN_REMAINING,
+                                )
+                                st.success("全部剩余网格已在后台启动。")
+                            elif analyze_convergence:
+                                start_mesh_convergence_action(
+                                    selected_convergence,
+                                    CONVERGENCE_ACTION_ANALYZE,
+                                )
+                                st.success("收敛分析已在后台启动。")
+                        except Exception as exc:
+                            st.error(f"收敛研究操作失败：{exc}")
+                        if refresh_convergence:
+                            st.rerun()
+                        task = convergence_study.task
+                        if task.get("status") not in {"idle", None}:
+                            st.info(
+                                "后台任务："
+                                f"{task.get('status')}；"
+                                f"操作：{task.get('action')}；"
+                                f"结束：{task.get('finished_at') or '尚未结束'}"
+                            )
+                            if task.get("error"):
+                                st.error(task["error"])
+
+                        if convergence_result:
+                            result_rows = convergence_result.get("rows", [])
+                            if result_rows:
+                                st.dataframe(
+                                    result_rows,
+                                    width="stretch",
+                                    hide_index=True,
+                                    height=230,
+                                )
+                            if convergence_study.plot_path.is_file():
+                                st.image(
+                                    str(convergence_study.plot_path),
+                                    caption=(
+                                        "E1/E2/E3/G12/G13/G23 " "相对最细网格的收敛趋势"
+                                    ),
+                                    width="stretch",
+                                )
+                            st.caption(
+                                "网格收敛只解决离散误差；当前仍缺少随机 "
+                                "SVE 统计收敛与独立实验/文献验证，因此 "
+                                "production_training_label_ready 仍为 false。"
+                            )
+                            if convergence_study.report_path.is_file():
+                                with st.expander(
+                                    "网格收敛中文报告",
+                                    expanded=False,
+                                ):
+                                    st.markdown(
+                                        convergence_study.report_path.read_text(
+                                            encoding="utf-8"
+                                        )
+                                    )
+                            result_csv = (
+                                convergence_study.study_dir
+                                / "mesh_convergence_results.csv"
+                            )
+                            if result_csv.is_file():
+                                st.download_button(
+                                    "下载网格收敛结果 CSV",
+                                    data=result_csv.read_bytes(),
+                                    file_name=result_csv.name,
+                                    mime="text/csv",
+                                    width="stretch",
+                                    key="download_sve_convergence_csv",
+                                )
+
+                with st.expander(
+                    "阶段 4：多随机种子统计收敛",
+                    expanded=False,
+                ):
+                    st.caption(
+                        "保持材料、体积分数生成规则和已验证网格不变，仅改变随机种子。"
+                        "系统用 Student t 的双侧 95% 置信区间判断均值是否稳定，"
+                        "并把通过的统计证据写回每条机器学习标签。"
+                    )
+                    source_layout = json.loads(
+                        (sve_root / "periodic_sve_layout.json").read_text(
+                            encoding="utf-8"
+                        )
+                    )
+                    source_seed = int(
+                        source_layout.get("config", {}).get(
+                            "random_seed",
+                            20260727,
+                        )
+                    )
+                    verified_mesh_studies = []
+                    for mesh_study_path in list_mesh_convergence_studies(sve_root):
+                        mesh_study = load_mesh_convergence_study(mesh_study_path)
+                        if mesh_study.result.get("mesh_convergence_verified"):
+                            verified_mesh_studies.append(mesh_study_path)
+
+                    if not verified_mesh_studies:
+                        st.info(
+                            "请先完成并通过阶段 3 的网格收敛研究，"
+                            "再创建多种子统计研究。"
+                        )
+                    else:
+                        with st.form("periodic_sve_statistics_create_form"):
+                            selected_mesh_study = st.selectbox(
+                                "已通过的网格研究",
+                                options=verified_mesh_studies,
+                                format_func=lambda path: path.name,
+                            )
+                            statistics_cols = st.columns(5)
+                            statistics_sample_count = statistics_cols[0].number_input(
+                                "随机样本数",
+                                min_value=5,
+                                max_value=30,
+                                value=6,
+                                step=1,
+                            )
+                            statistics_cpus = statistics_cols[1].number_input(
+                                "每个 Job CPU",
+                                min_value=1,
+                                max_value=16,
+                                value=2,
+                                step=1,
+                            )
+                            statistics_modulus_tol = statistics_cols[2].number_input(
+                                "模量 CI 半宽 (%)",
+                                min_value=0.5,
+                                max_value=30.0,
+                                value=10.0,
+                                step=0.5,
+                            )
+                            statistics_poisson_tol = statistics_cols[3].number_input(
+                                "泊松比 CI 半宽",
+                                min_value=0.001,
+                                max_value=0.10,
+                                value=0.02,
+                                step=0.001,
+                                format="%.3f",
+                            )
+                            statistics_vf_tol = statistics_cols[4].number_input(
+                                "Vf CI 半宽",
+                                min_value=0.001,
+                                max_value=0.05,
+                                value=0.01,
+                                step=0.001,
+                                format="%.3f",
+                            )
+                            create_statistics = st.form_submit_button(
+                                "创建多种子统计研究",
+                                type="primary",
+                                width="stretch",
+                            )
+                        if create_statistics:
+                            try:
+                                selected_mesh = load_mesh_convergence_study(
+                                    selected_mesh_study
+                                )
+                                seeds = tuple(
+                                    source_seed + offset
+                                    for offset in range(int(statistics_sample_count))
+                                )
+                                statistical_study = create_sve_statistical_study(
+                                    SVEStatisticalConfig(
+                                        source_sve_dir=sve_root,
+                                        mesh_convergence_result=(
+                                            selected_mesh.result_path
+                                        ),
+                                        random_seeds=seeds,
+                                        cpus=int(statistics_cpus),
+                                        minimum_samples=5,
+                                        modulus_relative_ci_tolerance_percent=float(
+                                            statistics_modulus_tol
+                                        ),
+                                        poisson_absolute_ci_tolerance=float(
+                                            statistics_poisson_tol
+                                        ),
+                                        volume_fraction_absolute_ci_tolerance=float(
+                                            statistics_vf_tol
+                                        ),
+                                    )
+                                )
+                                st.session_state["selected_sve_statistical_study"] = (
+                                    str(statistical_study.study_dir)
+                                )
+                                st.success(
+                                    "统计研究已创建；模板种子及其已验证标签会自动复用。"
+                                )
+                            except Exception as exc:
+                                st.error(f"创建统计研究失败：{exc}")
+
+                    statistical_studies = list_sve_statistical_studies(sve_root)
+                    if statistical_studies:
+                        selected_statistics_value = st.session_state.get(
+                            "selected_sve_statistical_study"
+                        )
+                        selected_statistics_path = (
+                            Path(selected_statistics_value)
+                            if selected_statistics_value
+                            else None
+                        )
+                        statistics_index = (
+                            statistical_studies.index(selected_statistics_path)
+                            if selected_statistics_path in statistical_studies
+                            else 0
+                        )
+                        selected_statistics = st.selectbox(
+                            "选择统计研究",
+                            options=statistical_studies,
+                            index=statistics_index,
+                            format_func=lambda path: path.name,
+                            key="periodic_sve_statistics_selector",
+                        )
+                        st.session_state["selected_sve_statistical_study"] = str(
+                            selected_statistics
+                        )
+                        statistical_study = load_sve_statistical_study(
+                            selected_statistics
+                        )
+                        statistical_result = statistical_study.result
+                        statistical_metrics = st.columns(4)
+                        statistical_metrics[0].metric(
+                            "种子进度",
+                            (
+                                f"{statistical_study.completed_count}/"
+                                f"{statistical_study.total_samples}"
+                            ),
+                        )
+                        statistical_metrics[1].metric(
+                            "剩余种子",
+                            str(statistical_study.remaining_count),
+                        )
+                        statistical_metrics[2].metric(
+                            "统计结论",
+                            str(
+                                statistical_result.get(
+                                    "status",
+                                    "待分析",
+                                )
+                            ),
+                        )
+                        statistical_metrics[3].metric(
+                            "统计证据",
+                            (
+                                "通过"
+                                if statistical_result.get(
+                                    "statistical_convergence_verified"
+                                )
+                                else "未通过/待分析"
+                            ),
+                        )
+                        seed_rows = [
+                            {
+                                "序号": row.get("sample_index"),
+                                "随机种子": row.get("random_seed"),
+                                "状态": row.get("status"),
+                                "复用模板": row.get("reused_source_realization"),
+                                "结束": row.get("finished_at"),
+                                "错误": row.get("error"),
+                            }
+                            for row in statistical_study.samples
+                        ]
+                        st.dataframe(
+                            seed_rows,
+                            width="stretch",
+                            hide_index=True,
+                            height=220,
+                        )
+                        statistics_task_active = statistical_study.task_is_active
+                        statistics_buttons = st.columns(4)
+                        run_next_statistics = statistics_buttons[0].button(
+                            "后台运行下一个",
+                            width="stretch",
+                            disabled=bool(
+                                statistics_task_active
+                                or statistical_study.remaining_count <= 0
+                            ),
+                            key="run_next_sve_statistics",
+                        )
+                        run_all_statistics = statistics_buttons[1].button(
+                            "后台运行全部",
+                            type="primary",
+                            width="stretch",
+                            disabled=bool(
+                                statistics_task_active
+                                or statistical_study.remaining_count <= 0
+                            ),
+                            key="run_all_sve_statistics",
+                        )
+                        analyze_statistics = statistics_buttons[2].button(
+                            "重新分析",
+                            width="stretch",
+                            disabled=bool(
+                                statistics_task_active
+                                or statistical_study.remaining_count > 0
+                            ),
+                            key="analyze_sve_statistics",
+                        )
+                        refresh_statistics = statistics_buttons[3].button(
+                            "刷新",
+                            width="stretch",
+                            key="refresh_sve_statistics",
+                        )
+                        try:
+                            if run_next_statistics:
+                                start_sve_statistical_action(
+                                    selected_statistics,
+                                    STATISTICS_ACTION_RUN_NEXT,
+                                )
+                                st.success("下一个随机种子已在后台启动。")
+                            elif run_all_statistics:
+                                start_sve_statistical_action(
+                                    selected_statistics,
+                                    STATISTICS_ACTION_RUN_REMAINING,
+                                )
+                                st.success("全部剩余种子已在后台启动。")
+                            elif analyze_statistics:
+                                start_sve_statistical_action(
+                                    selected_statistics,
+                                    STATISTICS_ACTION_ANALYZE,
+                                )
+                                st.success("统计分析已在后台启动。")
+                        except Exception as exc:
+                            st.error(f"统计研究操作失败：{exc}")
+                        if refresh_statistics:
+                            st.rerun()
+                        statistics_task = statistical_study.task
+                        if statistics_task.get("status") not in {
+                            "idle",
+                            None,
+                        }:
+                            st.info(
+                                "后台任务："
+                                f"{statistics_task.get('status')}；"
+                                f"操作：{statistics_task.get('action')}；"
+                                "结束："
+                                f"{statistics_task.get('finished_at') or '尚未结束'}"
+                            )
+                            if statistics_task.get("error"):
+                                st.error(statistics_task["error"])
+
+                        if statistical_result:
+                            summary_rows = [
+                                {
+                                    "量": key,
+                                    "均值": values.get("mean"),
+                                    "标准差": values.get("standard_deviation"),
+                                    "CV (%)": values.get(
+                                        "coefficient_of_variation_percent"
+                                    ),
+                                    "95% CI 半宽": values.get("ci95_half_width"),
+                                    "相对半宽 (%)": values.get(
+                                        "relative_ci95_half_width_percent"
+                                    ),
+                                }
+                                for key, values in statistical_result.get(
+                                    "statistics",
+                                    {},
+                                ).items()
+                            ]
+                            st.dataframe(
+                                summary_rows,
+                                width="stretch",
+                                hide_index=True,
+                                height=360,
+                            )
+                            if statistical_study.plot_path.is_file():
+                                st.image(
+                                    str(statistical_study.plot_path),
+                                    caption="多随机种子累计均值收敛趋势",
+                                    width="stretch",
+                                )
+                            production_count = sum(
+                                bool(
+                                    load_periodic_sve_abaqus_run(row["run_dir"])
+                                    .summary.get("quality_gates", {})
+                                    .get("production_training_label_ready")
+                                )
+                                for row in statistical_study.samples
+                            )
+                            if production_count == statistical_study.total_samples:
+                                st.success(
+                                    f"{production_count} 条标签已同时通过网格、"
+                                    "统计与外部文献验证，可进入生产训练数据集。"
+                                )
+                            else:
+                                st.caption(
+                                    "统计收敛解决随机微结构代表性；"
+                                    "还需通过阶段 5 的外部文献验证。"
+                                )
+                            if statistical_study.report_path.is_file():
+                                with st.expander(
+                                    "统计收敛中文报告",
+                                    expanded=False,
+                                ):
+                                    st.markdown(
+                                        statistical_study.report_path.read_text(
+                                            encoding="utf-8"
+                                        )
+                                    )
+                            download_cols = st.columns(2)
+                            sample_csv = (
+                                statistical_study.study_dir
+                                / "sve_statistical_samples.csv"
+                            )
+                            if sample_csv.is_file():
+                                download_cols[0].download_button(
+                                    "下载统计样本 CSV",
+                                    data=sample_csv.read_bytes(),
+                                    file_name=sample_csv.name,
+                                    mime="text/csv",
+                                    width="stretch",
+                                    key="download_sve_statistics_samples",
+                                )
+                            if statistical_study.dataset_path.is_file():
+                                download_cols[1].download_button(
+                                    "下载机器学习数据集",
+                                    data=(statistical_study.dataset_path.read_bytes()),
+                                    file_name=(statistical_study.dataset_path.name),
+                                    mime="text/csv",
+                                    width="stretch",
+                                    key="download_sve_statistics_dataset",
+                                )
+
+                with st.expander(
+                    "阶段 5：外部文献基准验证",
+                    expanded=False,
+                ):
+                    st.caption(
+                        "复现 Ye 与 Wang 2017 的方形周期硼/铝单纤维 RVE。"
+                        "系统按论文 Table 1 和 Table 3 的参数运行六个 Abaqus "
+                        "工况，只有全部模量与泊松比误差门通过才允许回写验证证据。"
+                    )
+                    with st.form("rve_external_validation_create_form"):
+                        external_cols = st.columns(2)
+                        external_mesh = external_cols[0].selectbox(
+                            "基准横向网格",
+                            options=[32, 48, 64, 80],
+                            index=2,
+                        )
+                        external_cpus = external_cols[1].number_input(
+                            "基准 Job CPU",
+                            min_value=1,
+                            max_value=16,
+                            value=2,
+                            step=1,
+                        )
+                        create_external = st.form_submit_button(
+                            "创建论文基准",
+                            type="primary",
+                            width="stretch",
+                        )
+                    if create_external:
+                        try:
+                            external_study = create_rve_external_validation(
+                                RVEExternalValidationConfig(
+                                    transverse_elements=int(external_mesh),
+                                    cpus=int(external_cpus),
+                                )
+                            )
+                            st.session_state["selected_rve_external_validation"] = str(
+                                external_study.study_dir
+                            )
+                            st.success("论文基准已准备，六个 INP 可审查后后台运行。")
+                        except Exception as exc:
+                            st.error(f"创建论文基准失败：{exc}")
+
+                    external_studies = list_rve_external_validations()
+                    if not external_studies:
+                        st.info("尚无外部文献验证研究。")
+                    else:
+                        external_selected_value = st.session_state.get(
+                            "selected_rve_external_validation"
+                        )
+                        external_selected_path = (
+                            Path(external_selected_value)
+                            if external_selected_value
+                            else None
+                        )
+                        external_index = (
+                            external_studies.index(external_selected_path)
+                            if external_selected_path in external_studies
+                            else 0
+                        )
+                        selected_external = st.selectbox(
+                            "选择外部验证研究",
+                            options=external_studies,
+                            index=external_index,
+                            format_func=lambda path: path.name,
+                            key="rve_external_validation_selector",
+                        )
+                        st.session_state["selected_rve_external_validation"] = str(
+                            selected_external
+                        )
+                        external_study = load_rve_external_validation(selected_external)
+                        external_result = external_study.result
+                        external_metrics = st.columns(4)
+                        external_metrics[0].metric(
+                            "状态",
+                            str(external_result.get("status", "待运行")),
+                        )
+                        external_metrics[1].metric(
+                            "文献 Vf",
+                            _fmt_metric(external_result.get("reference_vf", 0.47)),
+                        )
+                        external_metrics[2].metric(
+                            "求解 Vf",
+                            _fmt_metric(external_result.get("solver_raster_vf")),
+                        )
+                        external_metrics[3].metric(
+                            "外部证据",
+                            (
+                                "通过"
+                                if external_result.get("external_validation_verified")
+                                else "未通过/待运行"
+                            ),
+                        )
+                        external_buttons = st.columns(3)
+                        run_external = external_buttons[0].button(
+                            "后台运行论文基准",
+                            type="primary",
+                            width="stretch",
+                            disabled=bool(
+                                external_study.task_is_active
+                                or external_result.get("external_validation_verified")
+                            ),
+                            key="run_rve_external_validation",
+                        )
+                        promote_external = external_buttons[1].button(
+                            "回写当前统计标签",
+                            width="stretch",
+                            disabled=bool(
+                                external_study.task_is_active
+                                or not external_result.get(
+                                    "external_validation_verified"
+                                )
+                                or not statistical_studies
+                            ),
+                            key="promote_rve_external_validation",
+                        )
+                        refresh_external = external_buttons[2].button(
+                            "刷新",
+                            width="stretch",
+                            key="refresh_rve_external_validation",
+                        )
+                        try:
+                            if run_external:
+                                start_rve_external_validation(selected_external)
+                                st.success("论文基准已在后台启动。")
+                            elif promote_external:
+                                selected_statistical_target = st.session_state.get(
+                                    "selected_sve_statistical_study"
+                                )
+                                if not selected_statistical_target:
+                                    raise ValueError("请先在阶段 4 选择统计研究。")
+                                promotion = (
+                                    promote_external_validation_to_statistical_study(
+                                        selected_external,
+                                        selected_statistical_target,
+                                    )
+                                )
+                                st.success(
+                                    "证据已回写："
+                                    f"{promotion['production_training_label_count']} "
+                                    "条生产训练标签。"
+                                )
+                        except Exception as exc:
+                            st.error(f"外部验证操作失败：{exc}")
+                        if refresh_external:
+                            st.rerun()
+                        if external_study.task.get("status") not in {
+                            "idle",
+                            None,
+                        }:
+                            st.info(
+                                "后台任务："
+                                f"{external_study.task.get('status')}；"
+                                "结束："
+                                f"{external_study.task.get('finished_at') or '尚未结束'}"
+                            )
+                            if external_study.task.get("message") and (
+                                external_study.task.get("status") == "failed"
+                            ):
+                                st.error(external_study.task["message"])
+                        if external_result:
+                            comparison_rows = [
+                                {
+                                    "量": row.get("quantity"),
+                                    "文献值": row.get("reference"),
+                                    "Abaqus": row.get("predicted"),
+                                    "相对误差 (%)": row.get("relative_error_percent"),
+                                    "通过": row.get("passed"),
+                                }
+                                for row in external_result.get(
+                                    "comparisons",
+                                    [],
+                                )
+                            ]
+                            st.dataframe(
+                                comparison_rows,
+                                width="stretch",
+                                hide_index=True,
+                                height=255,
+                            )
+                            if external_study.plot_path.is_file():
+                                st.image(
+                                    str(external_study.plot_path),
+                                    caption="论文报告值与本项目 Abaqus 结果",
+                                    width="stretch",
+                                )
+                            if external_study.report_path.is_file():
+                                with st.expander(
+                                    "外部验证中文报告",
+                                    expanded=False,
+                                ):
+                                    st.markdown(
+                                        external_study.report_path.read_text(
+                                            encoding="utf-8"
+                                        )
+                                    )
+                            if external_study.comparison_path.is_file():
+                                st.download_button(
+                                    "下载文献对照 CSV",
+                                    data=external_study.comparison_path.read_bytes(),
+                                    file_name=external_study.comparison_path.name,
+                                    mime="text/csv",
+                                    width="stretch",
+                                    key="download_rve_external_comparison",
+                                )
+
+                with st.expander(
+                    "阶段 6：参数空间数据集与代理模型",
+                    expanded=False,
+                ):
+                    st.caption(
+                        "扫描 Vf、纤维数量与间隙、纤维/基体弹性参数。"
+                        "每个训练参数点保留多个随机结构；独立挑战参数组不参与"
+                        "缩放、模型选择或拟合，最后才与真实 Abaqus 标签比较。"
+                    )
+                    verified_external_studies = [
+                        path
+                        for path in list_rve_external_validations()
+                        if load_rve_external_validation(path).result.get(
+                            "external_validation_verified"
+                        )
+                    ]
+                    if not verified_external_studies:
+                        st.info("请先完成并通过阶段 5 的外部文献验证。")
+                    else:
+                        with st.form("sve_parameter_study_create_form"):
+                            parameter_external = st.selectbox(
+                                "外部验证证据",
+                                options=verified_external_studies,
+                                format_func=lambda path: path.name,
+                            )
+                            parameter_cols = st.columns(5)
+                            parameter_design_points = parameter_cols[0].number_input(
+                                "训练参数组",
+                                min_value=4,
+                                max_value=30,
+                                value=6,
+                                step=1,
+                            )
+                            parameter_realizations = parameter_cols[1].number_input(
+                                "每组随机结构",
+                                min_value=2,
+                                max_value=10,
+                                value=2,
+                                step=1,
+                            )
+                            parameter_challenge = parameter_cols[2].number_input(
+                                "挑战随机结构",
+                                min_value=1,
+                                max_value=10,
+                                value=2,
+                                step=1,
+                            )
+                            parameter_mesh = parameter_cols[3].selectbox(
+                                "横向网格",
+                                options=[32, 48, 64],
+                                index=1,
+                            )
+                            parameter_cpus = parameter_cols[4].number_input(
+                                "每个 Job CPU",
+                                min_value=1,
+                                max_value=16,
+                                value=2,
+                                step=1,
+                            )
+                            create_parameter_study = st.form_submit_button(
+                                "创建参数研究",
+                                type="primary",
+                                width="stretch",
+                            )
+                        if create_parameter_study:
+                            try:
+                                selected_external_study = load_rve_external_validation(
+                                    parameter_external
+                                )
+                                parameter_study = create_sve_parameter_study(
+                                    SVEParameterStudyConfig(
+                                        external_validation_result=(
+                                            selected_external_study.result_path
+                                        ),
+                                        design_point_count=int(parameter_design_points),
+                                        realizations_per_point=int(
+                                            parameter_realizations
+                                        ),
+                                        challenge_realizations=int(parameter_challenge),
+                                        transverse_elements=int(parameter_mesh),
+                                        cpus=int(parameter_cpus),
+                                    )
+                                )
+                                st.session_state["selected_sve_parameter_study"] = str(
+                                    parameter_study.study_dir
+                                )
+                                st.success(
+                                    f"参数研究已创建："
+                                    f"{parameter_study.total_samples} 个真实 SVE。"
+                                )
+                            except Exception as exc:
+                                st.error(f"创建参数研究失败：{exc}")
+
+                    parameter_studies = list_sve_parameter_studies()
+                    if parameter_studies:
+                        parameter_selected_value = st.session_state.get(
+                            "selected_sve_parameter_study"
+                        )
+                        parameter_selected_path = (
+                            Path(parameter_selected_value)
+                            if parameter_selected_value
+                            else None
+                        )
+                        parameter_index = (
+                            parameter_studies.index(parameter_selected_path)
+                            if parameter_selected_path in parameter_studies
+                            else 0
+                        )
+                        selected_parameter = st.selectbox(
+                            "选择参数研究",
+                            options=parameter_studies,
+                            index=parameter_index,
+                            format_func=lambda path: path.name,
+                            key="sve_parameter_study_selector",
+                        )
+                        st.session_state["selected_sve_parameter_study"] = str(
+                            selected_parameter
+                        )
+                        parameter_study = load_sve_parameter_study(selected_parameter)
+                        parameter_result = parameter_study.result
+                        parameter_metrics = st.columns(4)
+                        parameter_metrics[0].metric(
+                            "SVE 进度",
+                            (
+                                f"{parameter_study.completed_count}/"
+                                f"{parameter_study.total_samples}"
+                            ),
+                        )
+                        parameter_metrics[1].metric(
+                            "剩余 SVE",
+                            str(parameter_study.remaining_count),
+                        )
+                        parameter_metrics[2].metric(
+                            "模型结论",
+                            str(parameter_result.get("status", "待训练")),
+                        )
+                        parameter_metrics[3].metric(
+                            "参数代理门",
+                            (
+                                "通过"
+                                if parameter_result.get("parameter_surrogate_verified")
+                                else "未通过/待分析"
+                            ),
+                        )
+                        parameter_sample_rows = [
+                            {
+                                "序号": row.get("sample_index"),
+                                "参数组": row.get("design_point_id"),
+                                "角色": row.get("split_role"),
+                                "随机结构": row.get("realization_index"),
+                                "状态": row.get("status"),
+                                "错误": row.get("error"),
+                            }
+                            for row in parameter_study.samples
+                        ]
+                        st.dataframe(
+                            parameter_sample_rows,
+                            width="stretch",
+                            hide_index=True,
+                            height=255,
+                        )
+                        parameter_buttons = st.columns(4)
+                        run_next_parameter = parameter_buttons[0].button(
+                            "后台运行下一个",
+                            width="stretch",
+                            disabled=bool(
+                                parameter_study.task_is_active
+                                or parameter_study.remaining_count <= 0
+                            ),
+                            key="run_next_sve_parameter",
+                        )
+                        run_all_parameter = parameter_buttons[1].button(
+                            "后台运行全部",
+                            type="primary",
+                            width="stretch",
+                            disabled=bool(
+                                parameter_study.task_is_active
+                                or parameter_study.remaining_count <= 0
+                            ),
+                            key="run_all_sve_parameter",
+                        )
+                        analyze_parameter = parameter_buttons[2].button(
+                            "重新训练分析",
+                            width="stretch",
+                            disabled=bool(
+                                parameter_study.task_is_active
+                                or parameter_study.remaining_count > 0
+                            ),
+                            key="analyze_sve_parameter",
+                        )
+                        refresh_parameter = parameter_buttons[3].button(
+                            "刷新",
+                            width="stretch",
+                            key="refresh_sve_parameter",
+                        )
+                        try:
+                            if run_next_parameter:
+                                start_sve_parameter_action(
+                                    selected_parameter,
+                                    PARAMETER_ACTION_RUN_NEXT,
+                                )
+                                st.success("下一个参数样本已在后台启动。")
+                            elif run_all_parameter:
+                                start_sve_parameter_action(
+                                    selected_parameter,
+                                    PARAMETER_ACTION_RUN_REMAINING,
+                                )
+                                st.success("全部剩余参数样本已在后台启动。")
+                            elif analyze_parameter:
+                                start_sve_parameter_action(
+                                    selected_parameter,
+                                    PARAMETER_ACTION_ANALYZE,
+                                )
+                                st.success("代理模型训练已在后台启动。")
+                        except Exception as exc:
+                            st.error(f"参数研究操作失败：{exc}")
+                        if refresh_parameter:
+                            st.rerun()
+                        if parameter_study.task.get("status") not in {
+                            "idle",
+                            None,
+                        }:
+                            st.info(
+                                "后台任务："
+                                f"{parameter_study.task.get('status')}；"
+                                f"操作：{parameter_study.task.get('action')}；"
+                                "结束："
+                                f"{parameter_study.task.get('finished_at') or '尚未结束'}"
+                            )
+                            if parameter_study.task.get("status") == "failed":
+                                st.error(
+                                    parameter_study.task.get("message", "任务失败")
+                                )
+                        if parameter_result:
+                            model_rows = [
+                                {
+                                    "目标": target,
+                                    "选中模型": payload.get("selected_model"),
+                                    "分组 CV 相对 MAE (%)": (
+                                        payload.get("grouped_cv", {}).get(
+                                            "relative_mae_percent"
+                                        )
+                                    ),
+                                    "挑战相对 MAE (%)": (
+                                        payload.get("challenge", {}).get(
+                                            "relative_mae_percent"
+                                        )
+                                    ),
+                                    "优于挑战均值": payload.get(
+                                        "beats_challenge_mean_baseline"
+                                    ),
+                                }
+                                for target, payload in parameter_result.get(
+                                    "target_results",
+                                    {},
+                                ).items()
+                            ]
+                            st.dataframe(
+                                model_rows,
+                                width="stretch",
+                                hide_index=True,
+                                height=355,
+                            )
+                            for plot_path, caption in (
+                                (
+                                    parameter_study.model_plot_path,
+                                    "分组交叉验证模型比较",
+                                ),
+                                (
+                                    parameter_study.challenge_plot_path,
+                                    "未见参数组：代理模型与 Abaqus 真值",
+                                ),
+                                (
+                                    parameter_study.learning_plot_path,
+                                    "独立训练参数组数量与误差",
+                                ),
+                            ):
+                                if plot_path.is_file():
+                                    st.image(
+                                        str(plot_path),
+                                        caption=caption,
+                                        width="stretch",
+                                    )
+                            if parameter_study.report_path.is_file():
+                                with st.expander(
+                                    "参数代理模型中文报告",
+                                    expanded=False,
+                                ):
+                                    st.markdown(
+                                        parameter_study.report_path.read_text(
+                                            encoding="utf-8"
+                                        )
+                                    )
+                            parameter_downloads = st.columns(3)
+                            for column, path, label, key in (
+                                (
+                                    parameter_downloads[0],
+                                    parameter_study.dataset_path,
+                                    "下载真实 FE 数据集",
+                                    "download_sve_parameter_dataset",
+                                ),
+                                (
+                                    parameter_downloads[1],
+                                    parameter_study.challenge_path,
+                                    "下载未见参数预测",
+                                    "download_sve_parameter_challenge",
+                                ),
+                                (
+                                    parameter_downloads[2],
+                                    parameter_study.model_comparison_path,
+                                    "下载模型比较",
+                                    "download_sve_parameter_models",
+                                ),
+                            ):
+                                if path.is_file():
+                                    column.download_button(
+                                        label,
+                                        data=path.read_bytes(),
+                                        file_name=path.name,
+                                        mime="text/csv",
+                                        width="stretch",
+                                        key=key,
+                                    )
+
+                with st.expander(
+                    "阶段 7：未见材料卡三维带孔板传播",
+                    expanded=False,
+                ):
+                    st.caption(
+                        "把完全隔离挑战组的代理九常数与真实六工况均匀化"
+                        "九常数分别送入同一个三维带孔板模型，比较孔边应力、"
+                        "加载端反力与位移响应。"
+                    )
+                    verified_parameter_studies = [
+                        path
+                        for path in list_sve_parameter_studies()
+                        if load_sve_parameter_study(path).result.get(
+                            "parameter_surrogate_verified"
+                        )
+                    ]
+                    if not verified_parameter_studies:
+                        st.info("请先完成并通过阶段 6 的参数代理质量门。")
+                    else:
+                        with st.form("sve_plate_propagation_create_form"):
+                            propagation_parameter_study = st.selectbox(
+                                "参数代理研究",
+                                options=verified_parameter_studies,
+                                format_func=lambda path: path.name,
+                            )
+                            propagation_cols = st.columns(2)
+                            propagation_mesh = propagation_cols[0].number_input(
+                                "带孔板网格尺寸",
+                                min_value=0.5,
+                                max_value=5.0,
+                                value=2.0,
+                                step=0.5,
+                            )
+                            propagation_cpus = propagation_cols[1].number_input(
+                                "每个结构 Job CPU",
+                                min_value=1,
+                                max_value=16,
+                                value=2,
+                                step=1,
+                            )
+                            create_propagation = st.form_submit_button(
+                                "创建真值/代理双模型验证",
+                                type="primary",
+                                width="stretch",
+                            )
+                        if create_propagation:
+                            try:
+                                propagation_run = create_sve_plate_propagation(
+                                    SVEPlatePropagationConfig(
+                                        parameter_study_dir=(
+                                            propagation_parameter_study
+                                        ),
+                                        mesh_size=float(propagation_mesh),
+                                        cpus=int(propagation_cpus),
+                                    )
+                                )
+                                st.session_state["selected_sve_plate_propagation"] = (
+                                    str(propagation_run.run_dir)
+                                )
+                                st.success(
+                                    "结构传播研究已创建："
+                                    f"{propagation_run.total_cases} 个真实 "
+                                    "Abaqus 带孔板 Job。"
+                                )
+                            except Exception as exc:
+                                st.error(f"创建结构传播研究失败：{exc}")
+
+                    propagation_runs = list_sve_plate_propagations()
+                    if propagation_runs:
+                        propagation_selected_value = st.session_state.get(
+                            "selected_sve_plate_propagation"
+                        )
+                        propagation_selected_path = (
+                            Path(propagation_selected_value)
+                            if propagation_selected_value
+                            else None
+                        )
+                        propagation_index = (
+                            propagation_runs.index(propagation_selected_path)
+                            if propagation_selected_path in propagation_runs
+                            else 0
+                        )
+                        selected_propagation = st.selectbox(
+                            "选择结构传播研究",
+                            options=propagation_runs,
+                            index=propagation_index,
+                            format_func=lambda path: path.name,
+                            key="sve_plate_propagation_selector",
+                        )
+                        st.session_state["selected_sve_plate_propagation"] = str(
+                            selected_propagation
+                        )
+                        propagation_run = load_sve_plate_propagation(
+                            selected_propagation
+                        )
+                        propagation_result = propagation_run.result
+                        propagation_metrics = st.columns(4)
+                        propagation_metrics[0].metric(
+                            "结构 Job 进度",
+                            (
+                                f"{propagation_run.completed_count}/"
+                                f"{propagation_run.total_cases}"
+                            ),
+                        )
+                        propagation_metrics[1].metric(
+                            "结论",
+                            str(propagation_result.get("status", "待运行")),
+                        )
+                        propagation_metrics[2].metric(
+                            "最大应力误差",
+                            (f"{float(propagation_result.get(
+                                    'maximum_stress_relative_error_percent',
+                                    0.0,
+                                )):.2f}%" if propagation_result else "待分析"),
+                        )
+                        propagation_metrics[3].metric(
+                            "最大反力误差",
+                            (f"{float(propagation_result.get(
+                                    'maximum_reaction_relative_error_percent',
+                                    0.0,
+                                )):.2f}%" if propagation_result else "待分析"),
+                        )
+                        propagation_case_rows = [
+                            {
+                                "序号": case.get("case_index"),
+                                "挑战样本": case.get("sample_index"),
+                                "材料卡": case.get("role"),
+                                "状态": case.get("status"),
+                                "结束": case.get("finished_at"),
+                                "错误": case.get("error"),
+                            }
+                            for case in propagation_run.cases
+                        ]
+                        st.dataframe(
+                            propagation_case_rows,
+                            width="stretch",
+                            hide_index=True,
+                            height=220,
+                        )
+                        propagation_buttons = st.columns(4)
+                        run_next_propagation = propagation_buttons[0].button(
+                            "后台运行下一个",
+                            width="stretch",
+                            disabled=bool(
+                                propagation_run.task_is_active
+                                or propagation_run.remaining_count <= 0
+                            ),
+                            key="run_next_sve_plate_propagation",
+                        )
+                        run_all_propagation = propagation_buttons[1].button(
+                            "后台运行全部",
+                            type="primary",
+                            width="stretch",
+                            disabled=bool(
+                                propagation_run.task_is_active
+                                or propagation_run.remaining_count <= 0
+                            ),
+                            key="run_all_sve_plate_propagation",
+                        )
+                        analyze_propagation = propagation_buttons[2].button(
+                            "重新分析",
+                            width="stretch",
+                            disabled=bool(
+                                propagation_run.task_is_active
+                                or propagation_run.remaining_count > 0
+                            ),
+                            key="analyze_sve_plate_propagation",
+                        )
+                        refresh_propagation = propagation_buttons[3].button(
+                            "刷新",
+                            width="stretch",
+                            key="refresh_sve_plate_propagation",
+                        )
+                        try:
+                            if run_next_propagation:
+                                start_sve_plate_propagation_action(
+                                    selected_propagation,
+                                    PLATE_PROPAGATION_ACTION_RUN_NEXT,
+                                )
+                                st.success("下一个结构 Job 已在后台启动。")
+                            elif run_all_propagation:
+                                start_sve_plate_propagation_action(
+                                    selected_propagation,
+                                    PLATE_PROPAGATION_ACTION_RUN_REMAINING,
+                                )
+                                st.success("全部剩余结构 Job 已在后台启动。")
+                            elif analyze_propagation:
+                                start_sve_plate_propagation_action(
+                                    selected_propagation,
+                                    PLATE_PROPAGATION_ACTION_ANALYZE,
+                                )
+                                st.success("结构响应对照已在后台重新分析。")
+                        except Exception as exc:
+                            st.error(f"结构传播操作失败：{exc}")
+                        if refresh_propagation:
+                            st.rerun()
+                        if propagation_run.task.get("status") not in {
+                            "idle",
+                            None,
+                        }:
+                            st.info(
+                                "后台任务："
+                                f"{propagation_run.task.get('status')}；"
+                                f"操作：{propagation_run.task.get('action')}；"
+                                "结束："
+                                f"{propagation_run.task.get('finished_at') or '尚未结束'}"
+                            )
+                            if propagation_run.task.get("status") == "failed":
+                                st.error(
+                                    propagation_run.task.get(
+                                        "message",
+                                        "任务失败",
+                                    )
+                                )
+                        if propagation_result:
+                            response_rows = [
+                                {
+                                    "挑战样本": row.get("sample_id"),
+                                    "结构响应": row.get("metric"),
+                                    "RVE 真值材料卡": row.get("rve_truth"),
+                                    "代理材料卡": row.get("surrogate"),
+                                    "相对误差 (%)": row.get("relative_error_percent"),
+                                }
+                                for row in propagation_result.get(
+                                    "comparison",
+                                    [],
+                                )
+                            ]
+                            st.dataframe(
+                                response_rows,
+                                width="stretch",
+                                hide_index=True,
+                                height=360,
+                            )
+                            if propagation_run.plot_path.is_file():
+                                st.image(
+                                    str(propagation_run.plot_path),
+                                    caption=(
+                                        "同一三维带孔板：RVE 真值材料卡与"
+                                        "代理材料卡响应"
+                                    ),
+                                    width="stretch",
+                                )
+                            if propagation_run.report_path.is_file():
+                                with st.expander(
+                                    "结构传播中文报告",
+                                    expanded=False,
+                                ):
+                                    st.markdown(
+                                        propagation_run.report_path.read_text(
+                                            encoding="utf-8"
+                                        )
+                                    )
+                            if propagation_run.comparison_path.is_file():
+                                st.download_button(
+                                    "下载结构响应对照 CSV",
+                                    data=(propagation_run.comparison_path.read_bytes()),
+                                    file_name=(propagation_run.comparison_path.name),
+                                    mime="text/csv",
+                                    width="stretch",
+                                    key="download_sve_plate_propagation",
+                                )
+
+
+def _composite_case_panel() -> None:
+    st.markdown("### 单个 RVE + 带孔板验证")
     st.caption(
         "生成 Fiber/Interface/Matrix 三相微观体素 RVE、机器学习 phase map、pyLabFEA 材料摘要和 Abaqus 3D 带孔板验证脚本。"
     )
@@ -3532,7 +5699,7 @@ def _composite_panel() -> None:
         create_clicked = st.button(
             "生成复合材料闭环案例",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             key="composite_create_case",
         )
         st.caption(f"`{composite_root}`")
@@ -3587,7 +5754,7 @@ def _composite_panel() -> None:
             if st.session_state.get("rve_preview_fig") is not None:
                 st.plotly_chart(
                     st.session_state["rve_preview_fig"],
-                    use_container_width=True,
+                    width="stretch",
                     key="rve_3d_chart",
                 )
 
@@ -3703,14 +5870,14 @@ def _composite_panel() -> None:
             {"artifact": "run script", "path": paths.get("run_script")},
             {"artifact": "dataset row", "path": paths.get("dataset_csv")},
         ]
-        st.dataframe(file_rows, use_container_width=True, hide_index=True, height=400)
+        st.dataframe(file_rows, width="stretch", hide_index=True, height=400)
 
         dataset_csv = _resolve_output_path(paths.get("dataset_csv"))
         if dataset_csv and dataset_csv.exists():
             with st.expander("训练数据行预览", expanded=False):
                 st.dataframe(
                     _read_csv_preview(dataset_csv),
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                     height=400,
                 )
@@ -3764,7 +5931,7 @@ def _composite_panel() -> None:
             )
             create_batch_clicked = st.button(
                 "创建复合材料批量计划",
-                use_container_width=True,
+                width="stretch",
                 key="create_composite_batch",
             )
 
@@ -3804,7 +5971,7 @@ def _composite_panel() -> None:
                 )
                 st.session_state["selected_composite_batch"] = chosen_plan
                 run_batch_clicked = st.button(
-                    "运行批量样本", use_container_width=True, key="run_composite_batch"
+                    "运行批量样本", width="stretch", key="run_composite_batch"
                 )
                 if run_batch_clicked:
                     try:
@@ -3820,7 +5987,7 @@ def _composite_panel() -> None:
                     plan = load_composite_batch_plan(chosen_plan)
                 st.dataframe(
                     plan.data.get("samples", []),
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                     height=400,
                 )
@@ -3828,7 +5995,7 @@ def _composite_panel() -> None:
                     st.caption(f"`{plan.dataset_csv}`")
                     st.dataframe(
                         _read_csv_preview(plan.dataset_csv),
-                        use_container_width=True,
+                        width="stretch",
                         hide_index=True,
                         height=400,
                     )
@@ -3873,7 +6040,7 @@ def _composite_panel() -> None:
                 )
                 train_composite_clicked = st.button(
                     "训练复合材料代理模型",
-                    use_container_width=True,
+                    width="stretch",
                     key="train_composite_surrogate",
                 )
                 if train_composite_clicked:
@@ -3950,7 +6117,7 @@ def _batch_panel() -> None:
         create_clicked = st.button(
             "创建批量计划",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             key="batch_create_plan",
         )
 
@@ -3969,12 +6136,12 @@ def _batch_panel() -> None:
             "本次最多处理样本数", min_value=1, value=1, step=1, key="batch_max_samples"
         )
         run_material_clicked = st.button(
-            "只运行材料训练", use_container_width=True, key="batch_run_material"
+            "只运行材料训练", width="stretch", key="batch_run_material"
         )
         run_abaqus_clicked = st.button(
             "运行材料训练 + Abaqus",
             disabled=not allow_abaqus,
-            use_container_width=True,
+            width="stretch",
             key="batch_run_abaqus",
         )
 
@@ -4104,12 +6271,12 @@ def _surrogate_panel() -> None:
             train_clicked = st.button(
                 "训练代理模型",
                 type="primary",
-                use_container_width=True,
+                width="stretch",
                 key="surrogate_train",
             )
             compare_clicked = st.button(
                 "多模型对比 (RF vs MLP vs GBR)",
-                use_container_width=True,
+                width="stretch",
                 key="surrogate_compare_all",
             )
             st.caption(
@@ -4151,7 +6318,7 @@ def _surrogate_panel() -> None:
                 )
                 ts_train_clicked = st.button(
                     "训练时序代理模型",
-                    use_container_width=True,
+                    width="stretch",
                     key="ts_train_surrogate",
                 )
             with st.expander("多保真代理模型", expanded=False):
@@ -4177,7 +6344,7 @@ def _surrogate_panel() -> None:
                 )
                 mf_train_clicked = st.button(
                     "训练多保真代理模型",
-                    use_container_width=True,
+                    width="stretch",
                     key="mf_train_surrogate",
                 )
         else:
@@ -4207,7 +6374,7 @@ def _surrogate_panel() -> None:
         st.caption(f"`{CLOSED_LOOP_ROOT}`")
         closed_loop_clicked = st.button(
             "生成最新闭环报告",
-            use_container_width=True,
+            width="stretch",
             key="surrogate_closed_loop_report",
         )
 
@@ -4257,7 +6424,7 @@ def _surrogate_panel() -> None:
                         st.image(
                             str(plot_path),
                             caption="时序曲线预测对比",
-                            use_container_width=True,
+                            width="stretch",
                         )
             except Exception as exc:
                 st.error(f"时序代理模型训练失败：{exc}")
@@ -4284,7 +6451,7 @@ def _surrogate_panel() -> None:
                     st.image(
                         str(mf_result.plot_path),
                         caption="多保真 vs 单保真",
-                        use_container_width=True,
+                        width="stretch",
                     )
             except Exception as exc:
                 st.error(f"多保真代理模型训练失败：{exc}")
@@ -4330,7 +6497,7 @@ def _management_panel(selected_run: Path | None) -> None:
         if presets:
             st.dataframe(
                 _material_table_rows(presets),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 height=400,
             )
@@ -4338,15 +6505,11 @@ def _management_panel(selected_run: Path | None) -> None:
                 "选择材料模板", list(presets), key="manager_material_name"
             )
             c1, c2 = st.columns(2)
-            if c1.button(
-                "加载到训练页", use_container_width=True, key="manager_load_material"
-            ):
+            if c1.button("加载到训练页", width="stretch", key="manager_load_material"):
                 for key, value in preset_to_training_state(presets[selected]).items():
                     st.session_state[key] = value
                 st.success(f"已加载：{selected}")
-            if c2.button(
-                "删除模板", use_container_width=True, key="manager_delete_material"
-            ):
+            if c2.button("删除模板", width="stretch", key="manager_delete_material"):
                 delete_material_preset(selected)
                 st.success(f"已删除：{selected}")
                 st.rerun()
@@ -4365,7 +6528,7 @@ def _management_panel(selected_run: Path | None) -> None:
             )
             quick_verify_clicked = st.button(
                 "快速训练并验算",
-                use_container_width=True,
+                width="stretch",
                 disabled=not allow_library_abaqus,
                 key="manager_quick_verify_material",
             )
@@ -4406,7 +6569,7 @@ def _management_panel(selected_run: Path | None) -> None:
         st.markdown("**模型历史**")
         rows = _run_table_rows()
         if rows:
-            st.dataframe(rows, use_container_width=True, hide_index=True, height=400)
+            st.dataframe(rows, width="stretch", hide_index=True, height=400)
         else:
             st.info("暂无训练记录。")
 
@@ -4544,9 +6707,7 @@ def _show_abaqus_summary(work_dir: Path) -> None:
 
     plot_path = _resolve_output_path(summary.get("result_plot_png"))
     if plot_path and plot_path.exists():
-        st.image(
-            str(plot_path), caption="Abaqus 单元验算曲线", use_container_width=True
-        )
+        st.image(str(plot_path), caption="Abaqus 单元验算曲线", width="stretch")
 
     report_path = work_dir / "abaqus_verification_report.md"
     if report_path.exists():
@@ -4558,7 +6719,7 @@ def _show_abaqus_summary(work_dir: Path) -> None:
         with st.expander("结果 CSV 预览", expanded=False):
             st.dataframe(
                 _read_csv_preview(result_csv),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 height=400,
             )
@@ -4581,14 +6742,14 @@ def _show_import_summary(import_dir: Path) -> None:
     if preview_plot:
         plot_path = Path(preview_plot)
         if plot_path.exists():
-            st.image(str(plot_path), caption="导入曲线预览", use_container_width=True)
+            st.image(str(plot_path), caption="导入曲线预览", width="stretch")
 
     normalized_csv = Path(summary.get("normalized_csv", ""))
     if normalized_csv.exists():
         with st.expander("标准化曲线预览", expanded=False):
             st.dataframe(
                 read_normalized_preview(normalized_csv),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 height=400,
             )
@@ -4878,16 +7039,14 @@ def _show_surrogate_run(run_dir: Path) -> None:
 
     plot_path = run_dir / "prediction_vs_truth.png"
     if plot_path.exists():
-        st.image(
-            str(plot_path), caption="预测值 vs Abaqus 真值", use_container_width=True
-        )
+        st.image(str(plot_path), caption="预测值 vs Abaqus 真值", width="stretch")
 
     predictions_csv = run_dir / "predictions.csv"
     if predictions_csv.exists():
         with st.expander("预测明细 CSV", expanded=False):
             st.dataframe(
                 _read_csv_preview(predictions_csv),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 height=400,
             )
@@ -4925,7 +7084,7 @@ def _show_surrogate_comparison(
         }
         for row in rows
     ]
-    st.dataframe(display_rows, use_container_width=True, hide_index=True, height=400)
+    st.dataframe(display_rows, width="stretch", hide_index=True, height=400)
     best = rows[0]
     st.success(
         f"当前最佳：`{best.get('model_kind', '')}`，RMSE={_fmt_metric(best.get('rmse'))}，run：`{best.get('run', '')}`。"
@@ -4936,7 +7095,7 @@ def _show_surrogate_comparison(
         if _try_float_ui(row.get("rmse")) is not None
     ]
     if chart_rows:
-        st.bar_chart(chart_rows, x="run", y="RMSE", use_container_width=True)
+        st.bar_chart(chart_rows, x="run", y="RMSE", width="stretch")
 
 
 def _show_closed_loop_reports() -> None:
@@ -4989,7 +7148,7 @@ def _show_batch_plan(plan: Any) -> None:
 
     st.dataframe(
         batch_sample_table_rows(plan),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
         height=400,
     )
@@ -4997,7 +7156,7 @@ def _show_batch_plan(plan: Any) -> None:
         (data.get("outputs") or {}).get("batch_trend_png")
     )
     if trend_path and trend_path.exists():
-        st.image(str(trend_path), caption="Batch trend", use_container_width=True)
+        st.image(str(trend_path), caption="Batch trend", width="stretch")
 
     outputs = data.get("outputs") or {}
     surrogate_runs = outputs.get("surrogate_runs") or {}
@@ -5027,7 +7186,7 @@ def _resolve_output_path(value: str | None) -> Path | None:
 
 def _show_image(container: Any, path: Path | None, caption: str) -> None:
     if path and path.exists():
-        container.image(str(path), caption=caption, use_container_width=True)
+        container.image(str(path), caption=caption, width="stretch")
     else:
         container.info(f"{caption} 暂无输出")
 

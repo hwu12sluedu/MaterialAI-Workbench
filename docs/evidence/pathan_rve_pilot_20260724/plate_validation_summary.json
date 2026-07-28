@@ -1,0 +1,97 @@
+{
+  "status": "completed",
+  "sample_id": "rve_11_n16_vf33",
+  "validation_root": "workspace\\rve_pilots\\20260724_024105_pathan_regular_array_elastic_pilot\\plate_validation_v3",
+  "cases": {
+    "surrogate_prediction": {
+      "status": "abaqus_completed",
+      "properties": {
+        "E1": 13109.66503418752,
+        "E2": 5542.757165851369,
+        "E3": 5542.757165851369,
+        "nu12": 0.2545393787459354,
+        "nu13": 0.25453937874593596,
+        "nu23": 0.27285549310379875,
+        "G12": 2091.399696913608,
+        "G13": 2091.3996969136097,
+        "G23": 1782.3257434278532
+      },
+      "run_dir": "workspace\\rve_pilots\\20260724_024105_pathan_regular_array_elastic_pilot\\plate_validation_v3\\surrogate_prediction",
+      "summary": {
+        "max_displacement": 0.3602600401971707,
+        "max_axial_displacement": 0.36000001430511475,
+        "sum_rf1": 2947.6724356686464,
+        "reaction_averaging_scope": "right_loading_face",
+        "frame": 1,
+        "reaction_force_x_magnitude": 2947.6724356686464,
+        "reaction_region": "LOAD_XMAX_FACE",
+        "odb_path": "D:\\githubproject\\pyLabFEA\\workspace\\rve_pilots\\20260724_024105_pathan_regular_array_elastic_pilot\\plate_validation_v3\\surrogate_prediction\\rve_11_n16_vf33_surrogate_prediction_plate_hole.odb",
+        "step": "Tension",
+        "max_mises_mpa": 138.15658569335938,
+        "max_mises_near_hole_mpa": 138.15658569335938,
+        "max_mises": 138.15658569335938,
+        "job_name": "rve_11_n16_vf33_surrogate_prediction_plate_hole"
+      },
+      "summary_error": ""
+    },
+    "rve_truth": {
+      "status": "abaqus_completed",
+      "properties": {
+        "E1": 11680.198760339637,
+        "E2": 6085.287420137048,
+        "E3": 6085.28742013703,
+        "nu12": 0.2577967672557734,
+        "nu13": 0.2577967672557742,
+        "nu23": 0.2594834979298054,
+        "G12": 2203.0591678858354,
+        "G13": 2203.059167885833,
+        "G23": 1695.69448989395
+      },
+      "run_dir": "workspace\\rve_pilots\\20260724_024105_pathan_regular_array_elastic_pilot\\plate_validation_v3\\rve_truth",
+      "summary": {
+        "max_displacement": 0.36027593490539395,
+        "max_axial_displacement": 0.36000001430511475,
+        "sum_rf1": 2636.169004831405,
+        "reaction_averaging_scope": "right_loading_face",
+        "frame": 1,
+        "reaction_force_x_magnitude": 2636.169004831405,
+        "reaction_region": "LOAD_XMAX_FACE",
+        "odb_path": "D:\\githubproject\\pyLabFEA\\workspace\\rve_pilots\\20260724_024105_pathan_regular_array_elastic_pilot\\plate_validation_v3\\rve_truth\\rve_11_n16_vf33_rve_truth_plate_hole.odb",
+        "step": "Tension",
+        "max_mises_mpa": 118.33304595947266,
+        "max_mises_near_hole_mpa": 118.33304595947266,
+        "max_mises": 118.33304595947266,
+        "job_name": "rve_11_n16_vf33_rve_truth_plate_hole"
+      },
+      "summary_error": ""
+    }
+  },
+  "comparison": {
+    "max_mises_near_hole_mpa": {
+      "surrogate": 138.15658569335938,
+      "rve_truth": 118.33304595947266,
+      "relative_error_percent": 16.752327782279846
+    },
+    "max_mises_mpa": {
+      "surrogate": 138.15658569335938,
+      "rve_truth": 118.33304595947266,
+      "relative_error_percent": 16.752327782279846
+    },
+    "max_axial_displacement": {
+      "surrogate": 0.36000001430511475,
+      "rve_truth": 0.36000001430511475,
+      "relative_error_percent": 0.0
+    },
+    "max_displacement": {
+      "surrogate": 0.3602600401971707,
+      "rve_truth": 0.36027593490539395,
+      "relative_error_percent": -0.004411815134821022
+    },
+    "reaction_force_x_magnitude": {
+      "surrogate": 2947.6724356686464,
+      "rve_truth": 2636.169004831405,
+      "relative_error_percent": 11.81651974005982
+    }
+  },
+  "interpretation": "This comparison tests numerical propagation through the surrogate material card and the same 3D plate model. It is not independent experimental validation."
+}

@@ -81,7 +81,7 @@
 2. 采样 `Vf`、组分参数、纤维方向和随机种子。
 3. 生成三相 RVE，而不是只计算等效混合定则。
 4. 对 RVE 执行 3 个拉伸和 3 个剪切 PBC 工况。
-5. 从 ODB 体积平均应力与宏观应变得到等效刚度。
+5. 从 ODB 体积平均六分量应力与六分量工程应变，解出完整 `6 x 6` 刚度矩阵。
 6. 将等效参数写入三维带孔板正交各向异性材料卡。
 7. 求解宏观模型并提取孔边应力、位移、反力和失效指标。
 8. 通过 Job、ODB、单位、收敛和物理范围质量门。
@@ -90,6 +90,8 @@
 这也是判断“有限元数据是否能训练机器学习”的核心：不是有 CSV 就能训练，而是每一行必须能追溯到输入、求解器证据和结果提取规则。
 
 分类与回归的边界、朴素贝叶斯适用任务、公开实验数据和完整验证协议见 [复合材料机器学习：任务定义与可信验证](COMPOSITE_ML_VALIDATION_CN.md)。
+
+周期方程、刚度/柔度换算和质量门的逐步推导见 [Abaqus RVE 周期均匀化与机器学习标签](RVE_HOMOGENIZATION_CN.md)。
 
 ## 4. 你应该怎样学习
 
@@ -133,7 +135,7 @@
 ### 第 3 周：PBC 与均匀化
 
 - 理解周期性边界和六个独立应变工况。
-- 读懂平均应力除以宏观应变得到刚度的步骤。
+- 读懂六组平均应力和平均应变组成矩阵并求解 `Sigma = C Epsilon` 的步骤。
 - 跑 1 个真实 RVE 的六工况闭环。
 - 验收：能从 ODB 证据手算复核至少一个等效模量。
 
@@ -180,7 +182,7 @@
 ### 6.1 只创建批量计划，不启动 Abaqus
 
 ```powershell
-cd D:\githubproject\pyLabFEA
+cd <你的仓库目录>\MaterialAI-Workbench
 conda run -n pylabfea python -m material_ai_workbench.run_composite_batch create --name learn_composite --sample-count 12
 ```
 

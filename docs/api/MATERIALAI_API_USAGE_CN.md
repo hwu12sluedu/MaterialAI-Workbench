@@ -308,3 +308,24 @@ result = resume_plate_hole_acceptance(
 ```
 
 状态和证据遵循 `schemas/acceptance_manifest.schema.json`。只有真实 ODB 和求解证据存在时，`solve` 阶段才会通过。
+
+## 12. RVE 周期均匀化
+
+入口：
+
+- `material_ai_workbench.rve_homogenization`
+- `material_ai_workbench.composite_workflow`
+
+完整字段、示例和质量门见 [RVE 均匀化 API](RVE_HOMOGENIZATION_API_CN.md)。
+
+```python
+from material_ai_workbench.rve_homogenization import (
+    assemble_homogenized_stiffness,
+)
+
+result = assemble_homogenized_stiffness(rows)
+if result["quality_gates"]["material_card_ready"]:
+    constants = result["engineering_constants"]
+```
+
+产品层不会把 `C11/C22/C33` 直接命名为 `E1/E2/E3`，也不会在矩阵门禁失败时覆盖 Abaqus 正交工程常数材料卡。

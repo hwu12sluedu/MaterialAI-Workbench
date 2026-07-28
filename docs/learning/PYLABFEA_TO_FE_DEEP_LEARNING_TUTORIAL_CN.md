@@ -7,7 +7,7 @@
 在项目根目录运行：
 
 ```powershell
-cd D:\githubproject\pyLabFEA
+cd <你的仓库目录>\MaterialAI-Workbench
 conda run -n pylabfea python -c "import pylabfea as fea; print(fea.__version__)"
 conda run -n pylabfea python -m pytest tests -q
 ```
