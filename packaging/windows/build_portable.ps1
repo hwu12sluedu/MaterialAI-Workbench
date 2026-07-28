@@ -137,13 +137,40 @@ if (-not $SkipSmokeTest) {
         if (-not (Test-Path -LiteralPath $ExtractedExe)) {
             throw "Portable archive does not contain MaterialAIWorkbench\MaterialAIWorkbench.exe"
         }
-        $process = Start-Process -FilePath $ExtractedExe -ArgumentList @("--smoke-test", "--startup-timeout", "180") -PassThru
-        if (-not $process.WaitForExit([Math]::Max(1, $SmokeTimeoutSeconds) * 1000)) {
-            & taskkill.exe /PID $process.Id /T /F | Out-Null
-            throw "Extracted portable client smoke test timed out after $SmokeTimeoutSeconds seconds."
+        $ExtractedAppDir = Split-Path -Parent $ExtractedExe
+        $savedEnvironment = @{}
+        foreach ($name in @("PATH", "PYTHONPATH", "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "VIRTUAL_ENV")) {
+            $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
         }
-        if ($process.ExitCode -ne 0) {
-            throw "Extracted portable client smoke test failed with exit code $($process.ExitCode)"
+        try {
+            $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+            foreach ($name in @("PYTHONPATH", "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "VIRTUAL_ENV")) {
+                Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
+            }
+            $process = Start-Process `
+                -FilePath $ExtractedExe `
+                -ArgumentList @("--smoke-test", "--startup-timeout", "180") `
+                -WorkingDirectory $ExtractedAppDir `
+                -WindowStyle Hidden `
+                -PassThru
+            if (-not $process.WaitForExit([Math]::Max(1, $SmokeTimeoutSeconds) * 1000)) {
+                & taskkill.exe /PID $process.Id /T /F | Out-Null
+                throw "Extracted portable client smoke test timed out after $SmokeTimeoutSeconds seconds."
+            }
+            if ($process.ExitCode -ne 0) {
+                throw "Extracted portable client smoke test failed with exit code $($process.ExitCode)"
+            }
+        }
+        finally {
+            foreach ($name in $savedEnvironment.Keys) {
+                $value = $savedEnvironment[$name]
+                if ($null -eq $value) {
+                    Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
+                }
+                else {
+                    [Environment]::SetEnvironmentVariable($name, $value, "Process")
+                }
+            }
         }
     }
     catch {

@@ -1,0 +1,95 @@
+{
+  "status": "predicted",
+  "sample_id": "rve_11_n16_vf33",
+  "split": "external_regular_array",
+  "target_vf": 0.33,
+  "actual_vf": 0.32098765432098764,
+  "fiber_count": 16,
+  "raw_predicted_engineering_constants": {
+    "E1": 13109.66503418752,
+    "E2": 5542.757165851369,
+    "E3": 5542.757165851369,
+    "nu12": 0.2545393787459354,
+    "nu13": 0.25453937874593596,
+    "nu23": 0.27285549310379875,
+    "G12": 2091.399696913608,
+    "G13": 2091.3996969136097,
+    "G23": 1782.3257434278532
+  },
+  "projected_engineering_constants": {
+    "E1": 13109.66503418752,
+    "E2": 5542.757165851369,
+    "E3": 5542.757165851369,
+    "nu12": 0.2545393787459354,
+    "nu13": 0.25453937874593596,
+    "nu23": 0.27285549310379875,
+    "G12": 2091.399696913608,
+    "G13": 2091.3996969136097,
+    "G23": 1782.3257434278532
+  },
+  "rve_truth_engineering_constants": {
+    "E1": 11680.198760339637,
+    "E2": 6085.287420137048,
+    "E3": 6085.28742013703,
+    "nu12": 0.2577967672557734,
+    "nu13": 0.2577967672557742,
+    "nu23": 0.2594834979298054,
+    "G12": 2203.0591678858354,
+    "G13": 2203.059167885833,
+    "G23": 1695.69448989395
+  },
+  "projection": {
+    "positive_definite": true,
+    "blend_with_training_mean": 0.0,
+    "clipped_keys": [],
+    "external_truth_used_for_projection": false
+  },
+  "comparison": {
+    "E1": {
+      "truth": 11680.198760339637,
+      "prediction": 13109.66503418752,
+      "relative_error_percent": 12.238372849455823
+    },
+    "E2": {
+      "truth": 6085.287420137048,
+      "prediction": 5542.757165851369,
+      "relative_error_percent": -8.915441733949528
+    },
+    "E3": {
+      "truth": 6085.28742013703,
+      "prediction": 5542.757165851369,
+      "relative_error_percent": -8.915441733949256
+    },
+    "nu12": {
+      "truth": 0.2577967672557734,
+      "prediction": 0.2545393787459354,
+      "relative_error_percent": -1.2635490136329581
+    },
+    "nu13": {
+      "truth": 0.2577967672557742,
+      "prediction": 0.25453937874593596,
+      "relative_error_percent": -1.2635490136330616
+    },
+    "nu23": {
+      "truth": 0.2594834979298054,
+      "prediction": 0.27285549310379875,
+      "relative_error_percent": 5.15331236116244
+    },
+    "G12": {
+      "truth": 2203.0591678858354,
+      "prediction": 2091.399696913608,
+      "relative_error_percent": -5.068382756119145
+    },
+    "G13": {
+      "truth": 2203.059167885833,
+      "prediction": 2091.3996969136097,
+      "relative_error_percent": -5.0683827561189645
+    },
+    "G23": {
+      "truth": 1695.69448989395,
+      "prediction": 1782.3257434278532,
+      "relative_error_percent": 5.108895148873261
+    }
+  },
+  "claim_boundary": "This external sample checks transfer from 4/9-fiber training arrays to an unseen 16-fiber regular array. The RVE truth is a numerical reference, not experimental validation."
+}

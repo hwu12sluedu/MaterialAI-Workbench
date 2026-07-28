@@ -39,7 +39,12 @@ hiddenimports += [
 datas += [(str(ROOT / "material_ai_workbench" / "streamlit_app.py"), "material_ai_workbench")]
 datas += collect_data_files(
     "material_ai_workbench",
-    includes=["library/*.json", "resources/*.png", "resources/umat/*"],
+    includes=[
+        "library/*.json",
+        "resources/*.json",
+        "resources/*.png",
+        "resources/umat/*",
+    ],
 )
 datas += collect_data_files("pylabfea")
 
@@ -54,6 +59,7 @@ for distribution in (
     "scikit-learn",
     "matplotlib",
     "pillow",
+    "openpyxl",
 ):
     try:
         datas += copy_metadata(distribution)

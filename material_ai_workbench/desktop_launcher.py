@@ -249,6 +249,23 @@ def run_core_self_check(paths: DesktopPaths) -> None:
     """Exercise the packaged numerical stack with a small material-training run."""
     verify_native_window_runtime()
     from material_ai_workbench.pipeline import WorkbenchConfig, run_material_workbench
+    from material_ai_workbench.release_evidence import load_release_evidence
+    from material_ai_workbench.rve_external_validation import load_rve_benchmarks
+
+    release_evidence = load_release_evidence()
+    if int(release_evidence["summary"]["real_abaqus_jobs"]) != 94:
+        raise DesktopLaunchError(
+            "The packaged release evidence resource is incomplete."
+        )
+    LOGGER.info("Packaged release evidence self-check passed")
+
+    benchmark_id = "ye_wang_2017_boron_aluminum_square_vf047"
+    benchmarks = load_rve_benchmarks()
+    if benchmark_id not in benchmarks:
+        raise DesktopLaunchError(
+            "The packaged RVE literature benchmark resource is missing."
+        )
+    LOGGER.info("Packaged RVE benchmark resource self-check passed")
 
     LOGGER.info("Starting packaged J2 material-training self-check")
     with tempfile.TemporaryDirectory(prefix="self-check-", dir=paths.root) as temp_dir:

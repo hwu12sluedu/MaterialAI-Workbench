@@ -78,3 +78,39 @@ def test_composite_surrogate_comparison_rows_filters_and_sorts(tmp_path):
 
     assert [row["model_kind"] for row in rows] == ["mlp", "random_forest"]
     assert rows[0]["prediction_interval_mean_half_width"] == 1.2
+
+
+def test_composite_surrogate_excludes_response_derived_features(tmp_path):
+    dataset_csv = tmp_path / "leakage_guard.csv"
+    with dataset_csv.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=[
+                "fiber_volume_fraction",
+                "estimated_E1",
+                "abaqus_homogenized_E1",
+                "pbc_E1_relative_difference",
+                "E1",
+            ],
+        )
+        writer.writeheader()
+        for index, vf in enumerate((0.1, 0.2, 0.3, 0.4, 0.5)):
+            truth = 10_000.0 + 20_000.0 * vf
+            writer.writerow(
+                {
+                    "fiber_volume_fraction": vf,
+                    "estimated_E1": truth * 0.95,
+                    "abaqus_homogenized_E1": truth,
+                    "pbc_E1_relative_difference": 0.05,
+                    "E1": truth,
+                }
+            )
+
+    run = train_composite_surrogate(
+        dataset_csv,
+        target_column="E1",
+        output_root=tmp_path / "surrogates",
+    )
+
+    assert run.metrics["feature_names"] == ["fiber_volume_fraction"]
+    assert run.metrics["evaluation_mode"] == "5_fold_oof"

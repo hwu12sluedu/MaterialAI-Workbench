@@ -34,6 +34,8 @@ pyLabFEA 材料学习
 - `phase_map.csv`：未来 CNN/3D CNN 的结构化输入。
 - `micro_rve_voxel.inp`：真实 Fiber/Interface/Matrix 三相体素 RVE。
 - `pbc_loadcase_plan.json`：六个微观 RVE 周期边界工况。
+- `rve_homogenization_summary.json`：完整刚度、柔度、工程常数和数值质量门。
+- `rve_training_quality.json`：微结构周期性、体积分数、分辨率和训练资格。
 - `pylabfea_material_summary.json`：pyLabFEA 材料对象摘要。
 - `effective_orthotropic_material.inp`：宏观 Abaqus 验证材料卡。
 - `build_plate_with_hole.py`：Abaqus 3D 带孔板自动建模脚本。
@@ -55,18 +57,18 @@ pyLabFEA 材料学习
 
 当前生成的是微观尺度体素模型，不只是等效材料：
 
-- 纤维方向：全局 X。
-- 横截面：Y-Z 平面随机圆形纤维。
+- 纤维模式：对齐 UD、带角度长纤维和短切纤维入口。
+- 默认基准：全局 X 对齐、Y-Z 平面对称圆形纤维。
 - 相定义：`FIBER_PHASE`、`INTERFACE_PHASE`、`MATRIX_PHASE`。
 - 单元：`C3D8R` 体素网格。
-- 输出：节点位移、反力、单元应力和应变。
+- 输出：节点位移、反力、单元应力、应变和积分点体积 `IVOL`。
 
 当前 RVE 已生成两类 Abaqus 输入：
 
 - `micro_rve_voxel.inp`：最小单轴拉伸 sanity case。
-- `pbc_jobs/micro_rve_pbc_*.inp`：EXX、EYY、EZZ、GXY、GXZ、GYZ 六个 PBC 工况。
+- `pbc_jobs/micro_rve_pbc_*.inp`：EXX、EYY、EZZ、GXY、GXZ、GYZ 六个严格周期位移方程工况。
 
-生产级版本会继续加强边/角节点的 PBC 处理、cohesive 界面、损伤准则和 ODB 回填流程。
+当前代码已经覆盖面、边、角节点的无重复周期配对，并从六组完整平均应力/应变恢复 `6 x 6` 刚度矩阵。只有互易对称、正定、条件数和正交耦合门禁通过后，工程常数才会写入宏观材料卡。算法与验收说明见 [Abaqus RVE 周期均匀化](learning/RVE_HOMOGENIZATION_CN.md)。
 
 ### 3.3 宏观带孔板验证
 
@@ -100,10 +102,13 @@ conda run -n pylabfea streamlit run material_ai_workbench/streamlit_app.py --ser
 | 模块 | 作用 |
 |---|---|
 | `material_ai_workbench/composite_workflow.py` | 复合材料 RVE、phase map、pyLabFEA 摘要、Abaqus 带孔板脚本、报告生成 |
+| `material_ai_workbench/rve_homogenization.py` | 六工况应力-应变矩阵、刚度/柔度、工程常数和物理质量门 |
 | `material_ai_workbench/composite_dataset.py` | 复合材料批量样本生成、数据集合并、代理模型训练 |
 | `material_ai_workbench/run_composite_workflow.py` | 命令行入口，适合批量生成样本 |
 | `material_ai_workbench/run_composite_batch.py` | 复合材料批量计划和代理模型命令行入口 |
 | `material_ai_workbench/streamlit_app.py` | 可视化工作台入口 |
+| `material_ai_workbench/rve_study_service.py` | RVE 研究发现、状态快照、后台互斥执行与审计证据导出 |
+| `material_ai_workbench/periodic_sve.py` | 随机周期纤维几何、跨边界无重叠校验、相图与二点相关特征 |
 | `material_ai_workbench/surrogate_model.py` | RandomForest/MLP baseline 代理模型 |
 | `material_ai_workbench/case_library.py` | 日常 Abaqus 案例管理 |
 | `material_ai_workbench/odb_postprocess.py` | ODB 场变量和帧曲线提取 |
@@ -114,7 +119,8 @@ conda run -n pylabfea streamlit run material_ai_workbench/streamlit_app.py --ser
 | 技术线 | 参考 | 对本项目的映射 |
 |---|---|---|
 | pyLabFEA ML 屈服函数 | Shoghi & Hartmaier, 2022, Frontiers in Materials, DOI `10.3389/fmats.2022.868248` | 支撑 J2/Hill/Barlat 到 ML flow rule 的材料本构学习 |
-| Abaqus RVE 周期边界 | EasyPBC, *Engineering with Computers*, DOI `10.1007/s00366-018-0616-4` | 后续加入 PBC、六工况等效刚度和自动后处理 |
+| Abaqus RVE 周期边界 | EasyPBC, *Engineering with Computers*, DOI `10.1007/s00366-018-0616-4` | 已实现六工况周期方程、完整刚度重建和自动后处理，并完成 Ye/Wang 公开数值基准；具体材料仍需实验验证 |
+| 微结构描述 + 监督学习 | Pathan et al., 2019, *Scientific Reports*, DOI `10.1038/s41598-019-50144-w` | 已完成 12 个三维规则阵列弹性 RVE 的方法对照先导研究；不是 1800 个随机弹塑性 SVE 的论文复现 |
 | 体素 RVE + 神经网络 | Chuang & Tsai, 2025, *Journal of Mechanics*, DOI `10.1093/jom/ufaf026` | 当前 `phase_map.csv` 是未来 3D CNN 输入的第一版 |
 | 缺口复合材料迁移学习 | Li et al., 2024, *Composites Science and Technology*, DOI `10.1016/j.compscitech.2024.110432` | 带孔板验证案例将扩展成允许载荷/失效因子迁移学习 |
 | TexGen + Abaqus 体素网格 | TexGen 官方资料：Voxel Meshing and Abaqus | 后续从随机圆纤维扩展到编织/织物复合材料 |
@@ -122,14 +128,25 @@ conda run -n pylabfea streamlit run material_ai_workbench/streamlit_app.py --ser
 
 ## 7. 下一阶段产品任务
 
-1. 强化 PBC 边/角节点约束并对照 EasyPBC 思路校核。
-2. 从微观 ODB 提取 `E1/E2/E3/G12/G13/G23/nu12/nu13/nu23` 并自动回填数据集。
+已完成：
+
+1. 首批 12 个三维规则阵列 RVE、72 个严格 PBC Abaqus 工况，12/12 通过先导质量门。
+2. 用 `phase_map -> 二点相关函数/PCA` 和严格工程特征白名单训练 Ridge/RF/GBR/MLP/均值基线。
+3. 用训练阶段不可见的 16 纤维规则阵列做外部测试，并把九常数代理材料卡映射到三维带孔板。
+4. 已将完整研究接入桌面工作台，可创建/续跑研究、查看质量门与模型指标、独立重跑板级验证并导出证据包。
+5. 已建立随机几何周期 SVE、四级网格收敛、多种子统计收敛和外部文献验证。
+6. 已完成 14 个参数 SVE、84 个真实 Abaqus Job，以及设计组留一和隔离挑战组代理验证。
+7. 已将两个挑战 SVE 的代理/真值材料卡映射到 4 个三维带孔板 Job，最大孔边应力误差为 `2.818%`。
+
+下一阶段：
+
+1. 扩展到数百个独立随机 SVE，并增加独立材料或实验验证集。
+2. 引入基体弹塑性并提取 0.2% 塑性应变偏移屈服强度。
 3. 增加 Hashin / Tsai-Wu 失效因子字段。
-4. 用当前 `phase_map.csv` 训练第一个微结构代理模型 baseline。
-5. 带孔板宏观模型增加铺层角、孔径、厚度、载荷类型参数扫描。
-6. 案例库支持“复合材料案例”分类和相似案例检索。
-7. 接入 Abaqus MCP，把生成模型、提交 job、抓云图、读 ODB 做成实时按钮。
-8. 封装桌面客户端，Streamlit 作为原型，业务服务层保持共用。
+4. 带孔板宏观模型增加铺层角、孔径、厚度、载荷类型参数扫描。
+5. 案例库支持“复合材料案例”分类和相似案例检索。
+6. 将 Abaqus MCP 的生成模型、提交 Job、抓云图和读 ODB 接入同一任务状态。
+7. 完成 Windows 便携客户端黑盒测试、仓库清理和最终 GitHub Release。
 
 ## 8. GitHub 发布目标
 

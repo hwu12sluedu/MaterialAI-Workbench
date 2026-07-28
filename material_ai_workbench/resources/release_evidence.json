@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "release": "0.4.0",
+  "title": "复合材料微观有限元与机器学习代理模型闭环",
+  "one_sentence": "从随机周期 SVE 的 Abaqus 均匀化标签出发，训练防数据泄漏的代理模型，并把未见材料卡传播到相同三维带孔板中验证结构响应。",
+  "generated_at": "2026-07-28",
+  "summary": {
+    "real_abaqus_jobs": 94,
+    "parameter_sve_count": 14,
+    "predicted_engineering_constants": 9,
+    "paired_plate_jobs": 4
+  },
+  "gates": [
+    {
+      "gate_id": "external_benchmark",
+      "label": "外部文献基准",
+      "status": "passed",
+      "evidence": "Ye/Wang 2017 方形周期单纤维算例，6 个 Abaqus 工况",
+      "headline_metric": "最大模量相对误差",
+      "observed": 1.120598,
+      "tolerance": 5.0,
+      "unit": "%",
+      "secondary_metric": "最大泊松比绝对误差 0.002852"
+    },
+    {
+      "gate_id": "parameter_surrogate",
+      "label": "隔离参数代理模型",
+      "status": "passed",
+      "evidence": "14 个随机 SVE、84 个 Abaqus Job、6 个训练参数组和 1 个隔离挑战组",
+      "headline_metric": "未见组最大模量相对误差",
+      "observed": 6.338857,
+      "tolerance": 12.0,
+      "unit": "%",
+      "secondary_metric": "9/9 目标在设计组留一验证中优于分组均值基线"
+    },
+    {
+      "gate_id": "plate_propagation",
+      "label": "三维结构传播",
+      "status": "passed",
+      "evidence": "2 个未见 SVE 的代理/真值材料卡，4 个相同三维带孔板 Job",
+      "headline_metric": "最大孔边应力相对误差",
+      "observed": 2.817617,
+      "tolerance": 10.0,
+      "unit": "%",
+      "secondary_metric": "最大反力误差 1.462639%，最大位移误差 0.000964%"
+    }
+  ],
+  "source_links": [
+    {
+      "label": "Ye and Wang periodic RVE benchmark",
+      "url": "https://arxiv.org/pdf/1703.03930"
+    },
+    {
+      "label": "EasyPBC periodic boundary-condition method",
+      "url": "https://link.springer.com/article/10.1007/s00366-018-0616-4"
+    }
+  ],
+  "claim_boundary": "该证据验证当前有界线弹性参数空间中的数值均匀化、机器学习泛化和结构响应传播，不是独立实验验证，也不预测损伤、界面脱粘、断裂或极限载荷。",
+  "known_risk": "隔离挑战组只有两个相近随机实现，多项目标的挑战集 R2 为负；当前结果证明工程误差门内的可行性，不代表已获得广泛复合材料空间的高精度通用模型。"
+}

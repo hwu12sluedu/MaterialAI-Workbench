@@ -4,7 +4,7 @@
 
 - Windows 10/11 x64。
 - 建议至少 8 GB 内存；训练和大批量数据处理建议 16 GB 以上。
-- 基础功能不要求安装 Python。
+- 基础功能不要求安装 Python、Conda 或 Jupyter。
 - Abaqus 功能需要用户自己的 Abaqus 安装、许可证和可访问的命令路径。
 
 客户端使用 Windows WebView 组件显示本地界面。若系统精简过或窗口组件损坏，可安装/修复 Microsoft Edge WebView2 Runtime 后重试。
@@ -41,6 +41,9 @@
 4. 需要 Abaqus 时，再配置 `Abaqus 验算` 和 `Abaqus MCP`。
 5. 打开 `案例库`，导入一个带 INP/STA/ODB/CSV 的真实案例并检查质量体检。
 6. 打开 `带孔板批量`，先只准备 1 个样本；确认脚本后再允许真实求解。
+7. 打开 `复合材料 RVE > FE-ML 研究闭环`，查看内置先导研究的质量门、模型指标和带孔板传播误差。
+
+RVE 研究页的逐按钮说明见 [RVE 代理模型研究工作台](RVE_RESEARCH_WORKBENCH_CN.md)。
 
 ## 5. Abaqus 连接
 

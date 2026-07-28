@@ -20,7 +20,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import KFold, LeaveOneOut, cross_val_predict
 from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -44,6 +44,14 @@ COMPOSITE_TARGET_COLUMNS = {
     "net_section_force_n",
     "gross_section_force_n",
 }
+RESPONSE_DERIVED_PREFIXES = (
+    "estimated_",
+    "abaqus_homogenized_",
+    "pbc_",
+    "rve_",
+    "plate_",
+    "actual_response_",
+)
 
 
 @dataclass
@@ -398,10 +406,30 @@ def _fit_composite_model(
         model = RandomForestRegressor(n_estimators=200, random_state=random_state, min_samples_leaf=1)
 
     if len(y) >= 4:
-        indices = np.arange(len(y))
-        train_idx, test_idx = train_test_split(indices, test_size=max(1, math.ceil(len(y) * 0.25)), random_state=random_state)
-        model.fit(x[train_idx], y[train_idx])
-        return model, np.asarray(model.predict(x), dtype=float), [int(idx) for idx in test_idx], "holdout"
+        folds = min(5, len(y))
+        splitter = KFold(
+            n_splits=folds,
+            shuffle=True,
+            random_state=random_state,
+        )
+        predictions = np.asarray(
+            cross_val_predict(model, x, y, cv=splitter),
+            dtype=float,
+        )
+        model.fit(x, y)
+        return (
+            model,
+            predictions,
+            list(range(len(y))),
+            f"{folds}_fold_oof",
+        )
+    if len(y) >= 2:
+        predictions = np.asarray(
+            cross_val_predict(model, x, y, cv=LeaveOneOut()),
+            dtype=float,
+        )
+        model.fit(x, y)
+        return model, predictions, list(range(len(y))), "leave_one_out_oof"
     model.fit(x, y)
     return model, np.asarray(model.predict(x), dtype=float), list(range(len(y))), "training_set_only"
 
@@ -441,7 +469,7 @@ def _numeric_feature_names(rows: list[dict[str, str]], target_column: str) -> li
     excluded = set(COMPOSITE_TARGET_COLUMNS) | {target_column, "run_dir", "case_type"}
     names: list[str] = []
     for key in rows[0].keys():
-        if key in excluded:
+        if key in excluded or key.startswith(RESPONSE_DERIVED_PREFIXES):
             continue
         if all(_to_float(row.get(key)) is not None for row in rows):
             names.append(key)

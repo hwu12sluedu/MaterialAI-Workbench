@@ -5,10 +5,13 @@ docs_dir: docs
 nav:
   - 首页: index.md
   - 用户指南:
+      - v0.4.0 发布说明: RELEASE_NOTES_V040_CN.md
       - Windows 客户端: DESKTOP_CLIENT_CN.md
       - 功能边界与验收: CAPABILITY_BOUNDARIES_CN.md
       - Abaqus 三维带孔板闭环: ABAQUS_CLOSED_LOOP_V03_CN.md
       - v0.4 案例智能与批量仿真: V04_CASE_INTELLIGENCE_CN.md
+      - RVE 代理模型研究工作台: RVE_RESEARCH_WORKBENCH_CN.md
+      - 项目学透与面试讲解: PROJECT_MASTERY_AND_INTERVIEW_CN.md
       - Abaqus MCP: ABAQUS_MCP_WORKBENCH_CN.md
       - 案例库: CASE_LIBRARY_USER_GUIDE_CN.md
       - 自然语言服务（可选）: NATURAL_LANGUAGE_SERVICE_CN.md
@@ -17,24 +20,63 @@ nav:
       - 技术架构: TECHNICAL_ARCHITECTURE_CN.md
       - 最小闭环案例: MINIMUM_CLOSED_LOOP_CASE_CN.md
       - pyLabFEA 学习总览: PYLABFEA_NOTEBOOK_STUDY_GUIDE_CN.md
+      - Pathan 先导研究证据: evidence/pathan_rve_pilot_20260724/README_CN.md
   - 教学文档:
       - 教学入口: learning/README_CN.md
+      - 项目学透与面试讲解: PROJECT_MASTERY_AND_INTERVIEW_CN.md
       - 复合材料代理模型学习闭环: learning/COMPOSITE_SURROGATE_MASTERY_CN.md
+      - Abaqus RVE 周期均匀化: learning/RVE_HOMOGENIZATION_CN.md
+      - Pathan RVE-ML 方法对照: learning/PATHAN_RVE_ML_PILOT_CN.md
+      - 随机周期 SVE 生成器: learning/PERIODIC_SVE_GENERATOR_CN.md
+      - 随机周期 SVE Abaqus 标签: learning/PERIODIC_SVE_ABAQUS_LABELS_CN.md
+      - 随机周期 SVE 网格收敛: learning/PERIODIC_SVE_MESH_CONVERGENCE_CN.md
+      - 随机周期 SVE 统计收敛: learning/PERIODIC_SVE_STATISTICAL_CONVERGENCE_CN.md
+      - RVE 外部文献验证: learning/RVE_EXTERNAL_VALIDATION_CN.md
+      - SVE 参数空间代理模型: learning/SVE_PARAMETER_SURROGATE_CN.md
+      - SVE 材料卡结构传播: learning/SVE_PLATE_PROPAGATION_CN.md
       - 复合材料 ML 任务与验证: learning/COMPOSITE_ML_VALIDATION_CN.md
+      - CFRP 公开实验数据: learning/CFRP_EXPERIMENTAL_DATASET_CN.md
+      - CFRP 分组基线训练: learning/CFRP_GROUPED_BASELINES_CN.md
+      - CFRP 验证协议审计: learning/CFRP_VALIDATION_AUDIT_CN.md
+      - CFRP 嵌套调参与 MLP: learning/CFRP_NESTED_MLP_CN.md
       - Notebook 与源码精读: learning/PYLABFEA_NOTEBOOK_SOURCE_WALKTHROUGH_CN.md
       - 有限元深度学习路线: learning/PYLABFEA_TO_FE_DEEP_LEARNING_TUTORIAL_CN.md
       - Barlat Yld2000 到 Yld2004: learning/BARLAT_YLD2000_TO_YLD2004_CN.md
   - API 文档:
       - API 入口: api/README_CN.md
       - Workbench API: api/MATERIALAI_API_USAGE_CN.md
+      - RVE 均匀化 API: api/RVE_HOMOGENIZATION_API_CN.md
+      - RVE 机器学习先导 API: api/RVE_PILOT_API_CN.md
+      - RVE 研究任务服务 API: api/RVE_STUDY_SERVICE_API_CN.md
+      - 随机周期 SVE API: api/PERIODIC_SVE_API_CN.md
+      - 随机周期 SVE Abaqus API: api/PERIODIC_SVE_ABAQUS_API_CN.md
+      - 随机周期 SVE 收敛 API: api/PERIODIC_SVE_CONVERGENCE_API_CN.md
+      - 随机周期 SVE 统计 API: api/PERIODIC_SVE_STATISTICS_API_CN.md
+      - RVE 外部验证 API: api/RVE_EXTERNAL_VALIDATION_API_CN.md
+      - SVE 参数代理 API: api/SVE_PARAMETER_SURROGATE_API_CN.md
+      - SVE 结构传播 API: api/SVE_PLATE_PROPAGATION_API_CN.md
       - 案例智能 API: api/CASE_INTELLIGENCE_API_CN.md
+      - CFRP 实验数据 API: api/EXPERIMENTAL_DATASET_API_CN.md
+      - CFRP 分组基线 API: api/EXPERIMENTAL_BASELINE_API_CN.md
+      - CFRP 验证协议审计 API: api/EXPERIMENTAL_VALIDATION_API_CN.md
+      - CFRP 嵌套模型选择 API: api/EXPERIMENTAL_NESTED_MODELS_API_CN.md
       - pyLabFEA 与产品层: api/PYLABFEA_MATERIALAI_BRIDGE_CN.md
       - API 清单: api/API_INVENTORY_CN.md
   - 开发:
       - 源码与 Windows 打包: DEVELOPMENT_CN.md
+      - GitHub 发布就绪度: GITHUB_RELEASE_READINESS_CN.md
   - 测试:
       - 功能测试清单: testing/FUNCTIONAL_TEST_CHECKLIST_CN.md
       - 独立 QA 项目交接: testing/QA_PROJECT_HANDOFF_CN.md
+  - 运行证据:
+      - 随机 SVE Abaqus 标签: evidence/periodic_sve_abaqus_validation_20260727.md
+      - 随机 SVE 网格收敛: evidence/periodic_sve_mesh_convergence_20260727.md
+      - 随机 SVE 统计收敛: evidence/periodic_sve_statistical_convergence_20260727.md
+      - RVE 外部文献验证: evidence/rve_external_validation_20260727.md
+      - SVE 参数代理模型: evidence/sve_parameter_surrogate_20260727.md
+      - SVE 三维结构传播: evidence/sve_plate_propagation_20260728.md
+      - 复合材料 ML 研究闭环发布验证: evidence/research_release_validation_20260728.md
+      - Pathan 方法对照: evidence/pathan_rve_pilot_20260724/pathan_method_comparison_cn.md
 
 theme:
   name: material

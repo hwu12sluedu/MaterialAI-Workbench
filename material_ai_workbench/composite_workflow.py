@@ -6,7 +6,7 @@ import csv
 import json
 import math
 import subprocess
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -17,6 +17,11 @@ from PIL import Image, ImageDraw, ImageFont
 from material_ai_workbench.config import ABAQUS_BAT as DEFAULT_ABAQUS_BAT
 from material_ai_workbench.config import ABAQUS_SMAPYTHON as DEFAULT_SMAPYTHON
 from material_ai_workbench.config import COMPOSITE_ROOT
+from material_ai_workbench.rve_homogenization import (
+    ENGINEERING_CONSTANT_KEYS,
+    HomogenizationDataError,
+    assemble_homogenized_stiffness,
+)
 
 
 @dataclass
@@ -56,11 +61,11 @@ class CompositePlateConfig:
     # Fiber orientation & geometry (Task 1)
     fiber_orientation_theta_deg: float = 0.0
     fiber_orientation_phi_deg: float = 0.0
-    fiber_orientation_spread_deg: float = 8.0
+    fiber_orientation_spread_deg: float = 0.0
     fiber_length_normalized: float = 1.2
     fiber_length_std: float = 0.08
     fiber_diameter_normalized: float | None = None
-    fiber_geometry_mode: str = "oriented_cylinders"  # "ud", "oriented_cylinders", "chopped"
+    fiber_geometry_mode: str = "ud"  # "ud", "oriented_cylinders", "chopped"
 
 
 @dataclass
@@ -134,10 +139,27 @@ def run_composite_plate_workflow(config: CompositePlateConfig) -> CompositePlate
     if config.run_pbc_homogenization:
         pbc_summary = run_micro_rve_pbc_homogenization(config, micro_pbc_dir, micro_pbc_post_script, run_dir)
         pbc_props = pbc_summary.get("homogenized_properties", {}) if isinstance(pbc_summary, dict) else {}
-        if config.use_abaqus_homogenization and pbc_props:
+        material_card_ready = bool(
+            pbc_summary.get("quality_gates", {}).get("material_card_ready", False)
+        )
+        if config.use_abaqus_homogenization and pbc_props and material_card_ready:
             props = _merge_homogenized_properties(props, pbc_props)
             estimates = estimate_plate_response(config, props)
             pylabfea_summary = build_pylabfea_material_summary(config, props)
+    rve_training_quality = evaluate_rve_training_quality(
+        config,
+        layout,
+        micro_metrics,
+        pbc_summary,
+    )
+    rve_quality_path = run_dir / "rve_training_quality.json"
+    rve_quality_path.write_text(
+        json.dumps(rve_training_quality, indent=2),
+        encoding="utf-8",
+    )
+    if pbc_summary:
+        pbc_summary["training_quality"] = rve_training_quality
+        _write_pbc_summary(run_dir, micro_pbc_dir, pbc_summary)
     write_plate_preview(plate_png, config, estimates)
     write_material_card(material_card, props)
     write_abaqus_build_script(abaqus_script, config, props, run_dir)
@@ -167,6 +189,7 @@ def run_composite_plate_workflow(config: CompositePlateConfig) -> CompositePlate
         "estimated_effective_properties": estimated_props,
         "effective_properties": props,
         "pbc_homogenization": pbc_summary,
+        "rve_training_quality": rve_training_quality,
         "microstructure_metrics": micro_metrics,
         "engineering_estimates": estimates,
         "plate_results": plate_results,
@@ -184,6 +207,7 @@ def run_composite_plate_workflow(config: CompositePlateConfig) -> CompositePlate
             "micro_pbc_run_script": str(micro_pbc_run_script),
             "micro_pbc_postprocess_script": str(micro_pbc_post_script),
             "micro_pbc_jobs": [str(path) for path in pbc_jobs.values()],
+            "rve_training_quality": str(rve_quality_path),
             "material_card": str(material_card),
             "abaqus_script": str(abaqus_script),
             "postprocess_script": str(post_script),
@@ -349,6 +373,71 @@ def load_composite_manifest(run_dir: Path | str) -> dict[str, Any]:
     return json.loads((Path(run_dir) / "manifest.json").read_text(encoding="utf-8"))
 
 
+def refresh_rve_training_evidence(run_dir: Path | str) -> dict[str, Any]:
+    """Re-evaluate RVE evidence for an existing run without submitting jobs."""
+
+    root = Path(run_dir)
+    manifest_path = root / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    allowed = {item.name for item in fields(CompositePlateConfig)}
+    config_payload = {
+        key: value
+        for key, value in manifest.get("config", {}).items()
+        if key in allowed
+    }
+    config = CompositePlateConfig(**config_payload)
+    layout_path = Path(
+        manifest.get("paths", {}).get(
+            "micro_rve_layout",
+            root / "micro_rve" / "fiber_layout.json",
+        )
+    )
+    if not layout_path.is_absolute():
+        canonical = root / "micro_rve" / "fiber_layout.json"
+        if canonical.exists():
+            layout_path = canonical
+        elif layout_path.exists():
+            layout_path = layout_path.resolve()
+        else:
+            layout_path = root / layout_path
+    layout = json.loads(layout_path.read_text(encoding="utf-8"))
+    pbc_summary_path = root / "rve_homogenization_summary.json"
+    pbc_summary = (
+        json.loads(pbc_summary_path.read_text(encoding="utf-8"))
+        if pbc_summary_path.exists()
+        else manifest.get("pbc_homogenization", {})
+    )
+    quality = evaluate_rve_training_quality(
+        config,
+        layout,
+        manifest.get("microstructure_metrics", {}),
+        pbc_summary,
+    )
+    quality_path = root / "rve_training_quality.json"
+    quality_path.write_text(json.dumps(quality, indent=2), encoding="utf-8")
+    if isinstance(pbc_summary, dict) and pbc_summary:
+        pbc_summary["training_quality"] = quality
+        pbc_summary_path.write_text(
+            json.dumps(pbc_summary, indent=2),
+            encoding="utf-8",
+        )
+        job_summary = root / "micro_rve" / "pbc_jobs" / "rve_homogenization_summary.json"
+        if job_summary.parent.exists():
+            job_summary.write_text(
+                json.dumps(pbc_summary, indent=2),
+                encoding="utf-8",
+            )
+    manifest["pbc_homogenization"] = pbc_summary
+    manifest["rve_training_quality"] = quality
+    manifest.setdefault("paths", {})["rve_training_quality"] = str(quality_path)
+    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (root / "composite_plate_report.md").write_text(
+        _markdown_report(manifest),
+        encoding="utf-8",
+    )
+    return quality
+
+
 def _fiber_direction(theta_deg: float, phi_deg: float) -> tuple[float, float, float]:
     """Unit vector from spherical angles (degrees). theta=0, phi=0 = global X."""
     theta = math.radians(theta_deg)
@@ -440,31 +529,59 @@ def generate_fiber_layout(config: CompositePlateConfig) -> dict[str, Any]:
         radius = min(radius, 0.12)
     interface_r = radius * (1.0 + float(config.interface_thickness_ratio))
 
-    # Generate fiber segments
+    # Generate fiber segments. UD fibers span the cell and use deterministic
+    # transverse positions so opposite voxel faces describe a periodic phase map.
     fibers: list[dict[str, Any]] = []
     directions: list[tuple[float, float, float]] = []
     fl_mean = float(config.fiber_length_normalized)
     fl_std = float(config.fiber_length_std)
-
-    for i in range(n_fibers):
-        theta = rng.normal(theta_mean, spread)
-        phi = rng.normal(phi_mean, max(spread * 0.3, 0.5))
-        dx, dy, dz = _fiber_direction(theta, phi)
-        directions.append((dx, dy, dz))
-        fl = max(0.3, rng.normal(fl_mean, fl_std))
-        # Place center randomly in the unit cube
-        cx, cy, cz = rng.uniform(0.0, 1.0, 3)
-        fibers.append({
-            "id": i + 1,
-            "center": [float(cx), float(cy), float(cz)],
-            "start": [float(cx - 0.5*fl*dx), float(cy - 0.5*fl*dy), float(cz - 0.5*fl*dz)],
-            "end":   [float(cx + 0.5*fl*dx), float(cy + 0.5*fl*dy), float(cz + 0.5*fl*dz)],
-            "direction": [float(dx), float(dy), float(dz)],
-            "theta_deg": float(theta), "phi_deg": float(phi),
-            "length": float(fl),
-            "radius": float(radius),
-            "interface_radius": float(interface_r),
-        })
+    if geom_mode == "ud":
+        grid_n = int(math.ceil(math.sqrt(n_fibers)))
+        regular_centers = _regular_fiber_centers(grid_n)[:n_fibers]
+        # A small symmetric inward offset avoids large voxel-fraction jumps when
+        # fiber centers coincide with a coarse voxel lattice.
+        transverse_centers = [
+            (0.5 + 0.82 * (cy - 0.5), 0.5 + 0.82 * (cz - 0.5))
+            for cy, cz in regular_centers
+        ]
+        direction = _fiber_direction(theta_mean, phi_mean)
+        fl = max(2.2, fl_mean)
+        for i, (cy, cz) in enumerate(transverse_centers):
+            cx = 0.5
+            dx, dy, dz = direction
+            directions.append(direction)
+            fibers.append({
+                "id": i + 1,
+                "center": [cx, float(cy), float(cz)],
+                "start": [float(cx - 0.5*fl*dx), float(cy - 0.5*fl*dy), float(cz - 0.5*fl*dz)],
+                "end": [float(cx + 0.5*fl*dx), float(cy + 0.5*fl*dy), float(cz + 0.5*fl*dz)],
+                "direction": [float(dx), float(dy), float(dz)],
+                "theta_deg": theta_mean,
+                "phi_deg": phi_mean,
+                "length": float(fl),
+                "radius": float(radius),
+                "interface_radius": float(interface_r),
+            })
+    else:
+        for i in range(n_fibers):
+            theta = rng.normal(theta_mean, spread)
+            phi = rng.normal(phi_mean, spread * 0.3)
+            dx, dy, dz = _fiber_direction(theta, phi)
+            directions.append((dx, dy, dz))
+            fl = max(0.3, rng.normal(fl_mean, fl_std))
+            cx, cy, cz = rng.uniform(0.0, 1.0, 3)
+            fibers.append({
+                "id": i + 1,
+                "center": [float(cx), float(cy), float(cz)],
+                "start": [float(cx - 0.5*fl*dx), float(cy - 0.5*fl*dy), float(cz - 0.5*fl*dz)],
+                "end": [float(cx + 0.5*fl*dx), float(cy + 0.5*fl*dy), float(cz + 0.5*fl*dz)],
+                "direction": [float(dx), float(dy), float(dz)],
+                "theta_deg": float(theta),
+                "phi_deg": float(phi),
+                "length": float(fl),
+                "radius": float(radius),
+                "interface_radius": float(interface_r),
+            })
 
     # Voxel calibration with iterative radius adjustment for Vf accuracy
     nx, ny, nz = int(config.micro_nx), int(config.micro_ny), int(config.micro_nz)
@@ -526,6 +643,138 @@ def generate_fiber_layout(config: CompositePlateConfig) -> dict[str, Any]:
         "fiber_count": n_fibers,
         "centers": centers_legacy,
         "fibers": fibers,
+    }
+
+
+def evaluate_rve_training_quality(
+    config: CompositePlateConfig,
+    layout: dict[str, Any],
+    micro_metrics: dict[str, Any],
+    pbc_summary: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Separate solver-valid pilot labels from production material evidence."""
+
+    nx, ny, nz = int(config.micro_nx), int(config.micro_ny), int(config.micro_nz)
+    fibers = layout.get("fibers", [])
+    radius = float(layout.get("fiber_radius_normalized", 0.0))
+    interface_radius = radius * (1.0 + float(config.interface_thickness_ratio))
+    phase = np.zeros((nx, ny, nz), dtype=np.uint8)
+    for ix in range(nx):
+        for iy in range(ny):
+            for iz in range(nz):
+                point = (
+                    (ix + 0.5) / nx,
+                    (iy + 0.5) / ny,
+                    (iz + 0.5) / nz,
+                )
+                phase[ix, iy, iz] = _classify_voxel(
+                    point,
+                    fibers,
+                    radius,
+                    interface_radius,
+                )
+
+    face_mismatch = {
+        "x": float(np.mean(phase[0, :, :] != phase[-1, :, :])),
+        "y": float(np.mean(phase[:, 0, :] != phase[:, -1, :])),
+        "z": float(np.mean(phase[:, :, 0] != phase[:, :, -1])),
+    }
+    periodic_mismatch = max(face_mismatch.values())
+    actual_vf = float(
+        micro_metrics.get("micro_rve_fiber_fraction_voxel", layout.get("actual_vf", 0.0))
+    )
+    interface_fraction = float(
+        micro_metrics.get("micro_rve_interface_fraction_voxel", layout.get("interface_vf", 0.0))
+    )
+    matrix_fraction = float(
+        micro_metrics.get("micro_rve_matrix_fraction_voxel", layout.get("matrix_vf", 0.0))
+    )
+    target_vf_error = abs(actual_vf - float(config.fiber_volume_fraction))
+    pbc_gates = (
+        pbc_summary.get("quality_gates", {})
+        if isinstance(pbc_summary, dict)
+        else {}
+    )
+    solver_tensor_valid = bool(pbc_gates.get("constitutive_matrix_valid", False))
+    orthotropic_card_ready = bool(pbc_gates.get("material_card_ready", False))
+    phase_fraction_valid = bool(
+        actual_vf > 0.0
+        and matrix_fraction > 0.0
+        and abs(actual_vf + interface_fraction + matrix_fraction - 1.0) <= 1.0e-8
+    )
+    target_fraction_valid = bool(target_vf_error <= 0.03)
+    periodic_phase_map = bool(periodic_mismatch <= 0.01)
+    fiber_diameter_cells = float(2.0 * radius * min(ny, nz))
+    interphase_thickness_cells = float(
+        radius * float(config.interface_thickness_ratio) * min(ny, nz)
+    )
+    pilot_label_ready = bool(
+        solver_tensor_valid
+        and orthotropic_card_ready
+        and phase_fraction_valid
+        and target_fraction_valid
+        and periodic_phase_map
+    )
+
+    warnings: list[str] = []
+    if interface_fraction > 0.15:
+        warnings.append(
+            "The voxel interphase occupies more than 15% of the RVE; verify that "
+            "the thickness ratio represents a physical interphase rather than a visual demo."
+        )
+    if fiber_diameter_cells < 4.0:
+        warnings.append(
+            "The fiber diameter spans fewer than four transverse voxels; run a mesh-convergence study."
+        )
+    if 0.0 < config.interface_thickness_ratio and interphase_thickness_cells < 1.0:
+        warnings.append(
+            "The interphase thickness is below one voxel and is not geometrically resolved."
+        )
+    if not periodic_phase_map:
+        warnings.append(
+            "Opposing phase-map layers do not match; strict periodic displacement "
+            "constraints alone do not make the microstructure geometrically periodic."
+        )
+    warnings.append(
+        "Mesh convergence and experimental validation are not established by a single six-load-case solve."
+    )
+
+    return {
+        "fidelity_level": (
+            "solver_verified_pilot"
+            if pilot_label_ready
+            else "quality_gate_failed"
+            if config.run_pbc_homogenization
+            else "generated_only"
+        ),
+        "phase_fractions": {
+            "fiber": actual_vf,
+            "interphase": interface_fraction,
+            "matrix": matrix_fraction,
+            "target_fiber": float(config.fiber_volume_fraction),
+            "target_fiber_absolute_error": target_vf_error,
+        },
+        "resolution": {
+            "voxel_grid": [nx, ny, nz],
+            "fiber_diameter_cells_transverse": fiber_diameter_cells,
+            "interphase_thickness_cells_transverse": interphase_thickness_cells,
+        },
+        "periodic_phase_map": {
+            "face_mismatch_ratio": face_mismatch,
+            "maximum_mismatch_ratio": periodic_mismatch,
+        },
+        "quality_gates": {
+            "solver_constitutive_tensor_valid": solver_tensor_valid,
+            "orthotropic_material_card_ready": orthotropic_card_ready,
+            "phase_fractions_valid": phase_fraction_valid,
+            "target_fiber_fraction_within_0_03": target_fraction_valid,
+            "geometrically_periodic_phase_map": periodic_phase_map,
+            "pilot_training_label_ready": pilot_label_ready,
+            "mesh_convergence_verified": False,
+            "experimental_validation_verified": False,
+            "production_training_label_ready": False,
+        },
+        "warnings": warnings,
     }
 
 
@@ -872,7 +1121,7 @@ def write_micro_rve_inp(
             "*Node Output",
             "U, RF",
             "*Element Output, directions=YES",
-            "S, E",
+            "S, E, IVOL",
             "*Output, history",
             "*Node Output, nset=XMAX_FACE",
             "RF1, U1",
@@ -935,14 +1184,79 @@ def _append_id_set(lines: list[str], name: str, ids: list[int], *, kind: str) ->
 
 def micro_rve_load_cases(config: CompositePlateConfig) -> dict[str, dict[str, Any]]:
     strain = float(config.micro_load_strain)
-    return {
-        "EXX": {"strain_component": "E11", "reaction_set": "XMAX_FACE", "dof": 1, "value": strain * config.micro_length},
-        "EYY": {"strain_component": "E22", "reaction_set": "YMAX_FACE", "dof": 2, "value": strain * config.micro_width},
-        "EZZ": {"strain_component": "E33", "reaction_set": "ZMAX_FACE", "dof": 3, "value": strain * config.micro_height},
-        "GXY": {"strain_component": "G12", "reaction_set": "YMAX_FACE", "dof": 1, "value": strain * config.micro_width},
-        "GXZ": {"strain_component": "G13", "reaction_set": "ZMAX_FACE", "dof": 1, "value": strain * config.micro_height},
-        "GYZ": {"strain_component": "G23", "reaction_set": "ZMAX_FACE", "dof": 2, "value": strain * config.micro_height},
+
+    def jumps() -> dict[str, list[float]]:
+        return {
+            "REF_X": [0.0, 0.0, 0.0],
+            "REF_Y": [0.0, 0.0, 0.0],
+            "REF_Z": [0.0, 0.0, 0.0],
+        }
+
+    cases: dict[str, dict[str, Any]] = {}
+    exx = jumps()
+    exx["REF_X"][0] = strain * config.micro_length
+    cases["EXX"] = {
+        "strain_component": "E11",
+        "reaction_set": "REF_X",
+        "dof": 1,
+        "value": strain * config.micro_length,
+        "macro_strain": strain,
+        "reference_jumps": exx,
     }
+    eyy = jumps()
+    eyy["REF_Y"][1] = strain * config.micro_width
+    cases["EYY"] = {
+        "strain_component": "E22",
+        "reaction_set": "REF_Y",
+        "dof": 2,
+        "value": strain * config.micro_width,
+        "macro_strain": strain,
+        "reference_jumps": eyy,
+    }
+    ezz = jumps()
+    ezz["REF_Z"][2] = strain * config.micro_height
+    cases["EZZ"] = {
+        "strain_component": "E33",
+        "reaction_set": "REF_Z",
+        "dof": 3,
+        "value": strain * config.micro_height,
+        "macro_strain": strain,
+        "reference_jumps": ezz,
+    }
+    gxy = jumps()
+    gxy["REF_X"][1] = 0.5 * strain * config.micro_length
+    gxy["REF_Y"][0] = 0.5 * strain * config.micro_width
+    cases["GXY"] = {
+        "strain_component": "G12",
+        "reaction_set": "REF_Y",
+        "dof": 1,
+        "value": strain * config.micro_width,
+        "macro_strain": strain,
+        "reference_jumps": gxy,
+    }
+    gxz = jumps()
+    gxz["REF_X"][2] = 0.5 * strain * config.micro_length
+    gxz["REF_Z"][0] = 0.5 * strain * config.micro_height
+    cases["GXZ"] = {
+        "strain_component": "G13",
+        "reaction_set": "REF_Z",
+        "dof": 1,
+        "value": strain * config.micro_height,
+        "macro_strain": strain,
+        "reference_jumps": gxz,
+    }
+    gyz = jumps()
+    gyz["REF_Y"][2] = 0.5 * strain * config.micro_width
+    gyz["REF_Z"][1] = 0.5 * strain * config.micro_height
+    cases["GYZ"] = {
+        "strain_component": "G23",
+        "reaction_set": "REF_Z",
+        "dof": 2,
+        "value": strain * config.micro_height,
+        "macro_strain": strain,
+        "reference_jumps": gyz,
+    }
+    return cases
 
 
 def write_micro_rve_pbc_jobs(job_dir: Path, config: CompositePlateConfig, layout: dict[str, Any]) -> dict[str, Path]:
@@ -987,16 +1301,29 @@ def _write_single_micro_rve_pbc_inp(
     def node_id(i: int, j: int, k: int) -> int:
         return 1 + i * (ny + 1) * (nz + 1) + j * (nz + 1) + k
 
+    last_grid_node = node_id(nx, ny, nz)
+    ref_nodes = {
+        "REF_X": last_grid_node + 1,
+        "REF_Y": last_grid_node + 2,
+        "REF_Z": last_grid_node + 3,
+    }
     lines: list[str] = [
         "*Heading",
         f"** Micro RVE periodic load case {case_name} generated by MaterialAI Workbench",
-        "** Kinematic RVE homogenization applies face displacement jumps and reads volume-average stress.",
+        "** Strict periodic displacement equations with three macroscopic jump nodes.",
         "*Node",
     ]
     for i in range(nx + 1):
         for j in range(ny + 1):
             for k in range(nz + 1):
                 lines.append(f"{node_id(i, j, k)}, {i*dx:.8g}, {j*dy:.8g}, {k*dz:.8g}")
+    lines.extend(
+        [
+            f"{ref_nodes['REF_X']}, {lx + dx:.8g}, 0.0, 0.0",
+            f"{ref_nodes['REF_Y']}, {lx + dx:.8g}, {dy:.8g}, 0.0",
+            f"{ref_nodes['REF_Z']}, {lx + dx:.8g}, {2.0 * dy:.8g}, 0.0",
+        ]
+    )
     lines.append("*Element, type=C3D8R")
 
     eid = 0
@@ -1037,6 +1364,8 @@ def _write_single_micro_rve_pbc_inp(
     _append_id_set(lines, "INTERFACE_PHASE", interface_elements, kind="Elset")
     _append_id_set(lines, "MATRIX_PHASE", matrix_elements, kind="Elset")
     _append_id_set(lines, "ANCHOR_NODE", [node_id(0, 0, 0)], kind="Nset")
+    for ref_name, ref_node in ref_nodes.items():
+        _append_id_set(lines, ref_name, [ref_node], kind="Nset")
     _append_micro_face_sets(lines, nx, ny, nz, node_id)
     boundary_lines = _micro_homogenization_boundary_lines(case_name, case)
 
@@ -1057,6 +1386,11 @@ def _write_single_micro_rve_pbc_inp(
             ",",
             "*Solid Section, elset=MATRIX_PHASE, material=MATRIX_MATERIAL",
             ",",
+        ]
+    )
+    _append_periodic_equations(lines, nx, ny, nz, node_id, ref_nodes)
+    lines.extend(
+        [
             f"*Step, name=PBC_{case_name}, nlgeom=NO",
             "*Static",
             "0.1, 1.0, 1e-05, 0.1",
@@ -1065,7 +1399,7 @@ def _write_single_micro_rve_pbc_inp(
             "*Node Output",
             "U, RF",
             "*Element Output, directions=YES",
-            "S, E",
+            "S, E, IVOL",
             "*End Step",
         ]
     )
@@ -1080,15 +1414,15 @@ def _append_periodic_equations(
     node_id: Any,
     ref_nodes: dict[str, int],
 ) -> None:
-    lines.append("** Periodic equations for non-overlapping face-interior node pairs.")
-    for j in range(1, ny):
-        for k in range(1, nz):
+    lines.append("** Independent periodic equations for faces, edges, and corners.")
+    for j in range(ny + 1):
+        for k in range(nz + 1):
             _append_ref_equation(lines, node_id(nx, j, k), node_id(0, j, k), ref_nodes["REF_X"])
-    for i in range(1, nx):
-        for k in range(1, nz):
+    for i in range(nx):
+        for k in range(nz + 1):
             _append_ref_equation(lines, node_id(i, ny, k), node_id(i, 0, k), ref_nodes["REF_Y"])
-    for i in range(1, nx):
-        for j in range(1, ny):
+    for i in range(nx):
+        for j in range(ny):
             _append_ref_equation(lines, node_id(i, j, nz), node_id(i, j, 0), ref_nodes["REF_Z"])
 
 
@@ -1113,47 +1447,26 @@ def _append_micro_face_sets(lines: list[str], nx: int, ny: int, nz: int, node_id
 
 
 def _micro_homogenization_boundary_lines(case_name: str, case: dict[str, Any]) -> list[str]:
-    value = float(case["value"])
-    lines = ["*Boundary"]
-    if case_name == "EXX":
-        lines.extend(["XMIN_FACE, 1, 1, 0.0", f"XMAX_FACE, 1, 1, {value:.8g}", "YMIN_FACE, 2, 2, 0.0", "ZMIN_FACE, 3, 3, 0.0"])
-    elif case_name == "EYY":
-        lines.extend(["YMIN_FACE, 2, 2, 0.0", f"YMAX_FACE, 2, 2, {value:.8g}", "XMIN_FACE, 1, 1, 0.0", "ZMIN_FACE, 3, 3, 0.0"])
-    elif case_name == "EZZ":
-        lines.extend(["ZMIN_FACE, 3, 3, 0.0", f"ZMAX_FACE, 3, 3, {value:.8g}", "XMIN_FACE, 1, 1, 0.0", "YMIN_FACE, 2, 2, 0.0"])
-    elif case_name == "GXY":
-        lines.extend([
-            "YMIN_FACE, 1, 1, 0.0",
-            f"YMAX_FACE, 1, 1, {value:.8g}",
-            "XMIN_FACE, 2, 2, 0.0",
-            "XMAX_FACE, 2, 2, 0.0",
-            "ZMIN_FACE, 3, 3, 0.0",
-        ])
-    elif case_name == "GXZ":
-        lines.extend([
-            "ZMIN_FACE, 1, 1, 0.0",
-            f"ZMAX_FACE, 1, 1, {value:.8g}",
-            "XMIN_FACE, 3, 3, 0.0",
-            "XMAX_FACE, 3, 3, 0.0",
-            "YMIN_FACE, 2, 2, 0.0",
-        ])
-    elif case_name == "GYZ":
-        lines.extend([
-            "ZMIN_FACE, 2, 2, 0.0",
-            f"ZMAX_FACE, 2, 2, {value:.8g}",
-            "YMIN_FACE, 3, 3, 0.0",
-            "YMAX_FACE, 3, 3, 0.0",
-            "XMIN_FACE, 1, 1, 0.0",
-        ])
-    else:
-        lines.append("ANCHOR_NODE, 1, 3, 0.0")
+    jumps = case.get("reference_jumps")
+    if not isinstance(jumps, dict):
+        raise ValueError(f"load case {case_name} does not define reference_jumps")
+    lines = ["*Boundary", "ANCHOR_NODE, 1, 3, 0.0"]
+    for ref_name in ("REF_X", "REF_Y", "REF_Z"):
+        values = jumps.get(ref_name)
+        if not isinstance(values, list) or len(values) != 3:
+            raise ValueError(
+                f"load case {case_name} has invalid jump values for {ref_name}"
+            )
+        for dof, value in enumerate(values, start=1):
+            lines.append(f"{ref_name}, {dof}, {dof}, {float(value):.8g}")
     return lines
 
 
 def write_micro_pbc_plan(path: Path, config: CompositePlateConfig, jobs: dict[str, Path]) -> None:
     plan = {
         "purpose": "six-loadcase micro RVE homogenization plan",
-        "note": "The current production-safe MVP uses kinematic face displacement jumps and volume-average stress extraction. The data schema keeps the PBC name so a stricter periodic-equation solver can replace the boundary block later without changing downstream ML workflows.",
+        "boundary_condition_type": "periodic_displacement_equations",
+        "note": "Opposite faces, edges, and corners are paired through independent displacement equations and three reference jump nodes. Full volume-averaged stress and strain states reconstruct the constitutive matrix without assuming numerically pure strain columns.",
         "micro_load_strain": config.micro_load_strain,
         "cell_size": {
             "x": config.micro_length,
@@ -1189,14 +1502,6 @@ import os
 
 JOB_DIR = r"{job_dir.resolve()}"
 LOAD_CASES = {json.dumps(plan, indent=2)}
-AREA = {{
-    "EXX": {config.micro_width * config.micro_height!r},
-    "EYY": {config.micro_length * config.micro_height!r},
-    "EZZ": {config.micro_length * config.micro_width!r},
-    "GXY": {config.micro_length * config.micro_height!r},
-    "GXZ": {config.micro_length * config.micro_width!r},
-    "GYZ": {config.micro_length * config.micro_width!r},
-}}
 GAUGE = {{
     "EXX": {config.micro_length!r},
     "EYY": {config.micro_width!r},
@@ -1205,7 +1510,7 @@ GAUGE = {{
     "GXZ": {config.micro_height!r},
     "GYZ": {config.micro_height!r},
 }}
-STRESS_COMPONENT_INDEX = {{
+CASE_COMPONENT_INDEX = {{
     "EXX": 0,
     "EYY": 1,
     "EZZ": 2,
@@ -1213,6 +1518,8 @@ STRESS_COMPONENT_INDEX = {{
     "GXZ": 4,
     "GYZ": 5,
 }}
+STRESS_LABELS = ("S11", "S22", "S33", "S12", "S13", "S23")
+STRAIN_LABELS = ("E11", "E22", "E33", "G12", "G13", "G23")
 
 
 def _node_set_value(frame, node_set_name, dof_index):
@@ -1231,17 +1538,72 @@ def _node_set_value(frame, node_set_name, dof_index):
     return sum(values) if values else 0.0
 
 
-def _average_stress_component(frame, case_name):
-    if "S" not in frame.fieldOutputs:
-        return None
-    index = STRESS_COMPONENT_INDEX[case_name]
-    values = []
-    for value in frame.fieldOutputs["S"].values:
-        if len(value.data) > index:
-            values.append(value.data[index])
-    if not values:
-        return None
-    return sum(values) / float(len(values))
+def _field_value_key(value):
+    instance = getattr(value, "instance", None)
+    instance_name = getattr(instance, "name", "")
+    element_label = int(getattr(value, "elementLabel", 0))
+    integration_point = int(getattr(value, "integrationPoint", 0))
+    return (instance_name, element_label, integration_point)
+
+
+def _scalar_data(value):
+    data = value.data
+    try:
+        return float(data)
+    except (TypeError, ValueError):
+        return float(data[0])
+
+
+def _integration_point_weights(frame):
+    if "IVOL" not in frame.fieldOutputs:
+        return {{}}, "equal_weight_fallback", "IVOL was not requested in this legacy ODB"
+    weights = {{}}
+    for value in frame.fieldOutputs["IVOL"].values:
+        weight = _scalar_data(value)
+        if weight > 0.0:
+            weights[_field_value_key(value)] = weight
+    if not weights:
+        return {{}}, "equal_weight_fallback", "IVOL output contained no positive values"
+    return weights, "ivol_weighted", ""
+
+
+def _average_six_components(frame, field_name, weights):
+    if field_name not in frame.fieldOutputs:
+        raise KeyError("missing field output " + field_name)
+    records = []
+    for value in frame.fieldOutputs[field_name].values:
+        data = list(value.data)
+        if len(data) >= 6:
+            records.append((_field_value_key(value), [float(item) for item in data[:6]]))
+    if not records:
+        raise RuntimeError("no six-component values for " + field_name)
+
+    use_weights = bool(weights) and all(key in weights for key, unused in records)
+    if use_weights:
+        denominator = sum(weights[key] for key, unused in records)
+        if denominator <= 0.0:
+            use_weights = False
+    averages = []
+    for component in range(6):
+        if use_weights:
+            numerator = sum(values[component] * weights[key] for key, values in records)
+            averages.append(numerator / denominator)
+        else:
+            averages.append(
+                sum(values[component] for unused, values in records) / float(len(records))
+            )
+    return averages, use_weights
+
+
+def _average_stress_and_strain(frame):
+    weights, requested_method, warning = _integration_point_weights(frame)
+    stress, stress_weighted = _average_six_components(frame, "S", weights)
+    strain, strain_weighted = _average_six_components(frame, "E", weights)
+    if requested_method == "ivol_weighted" and stress_weighted and strain_weighted:
+        return stress, strain, "ivol_weighted", warning
+    if requested_method == "ivol_weighted":
+        warning = "IVOL keys did not match all S/E integration-point records"
+    return stress, strain, "equal_weight_fallback", warning
 
 
 rows = []
@@ -1255,6 +1617,13 @@ for case_name, case in LOAD_CASES.items():
         "status": "missing_odb",
         "reaction": "",
         "applied_jump": case["value"],
+        "applied_macro_strain": "",
+        "average_stress_components_mpa": {{}},
+        "average_strain_components": {{}},
+        "averaging_method": "",
+        "averaging_warning": "",
+        "constrained_component_ratio_mpa": "",
+        "effective_modulus_mpa_deprecated": "",
         "effective_modulus_mpa": "",
         "close_warning": "",
         "extraction_error": "",
@@ -1267,20 +1636,31 @@ for case_name, case in LOAD_CASES.items():
                 raise RuntimeError("no result frames in step " + step.name)
             frame = step.frames[-1]
             reaction = _node_set_value(frame, case["reaction_set"], int(case["dof"]))
-            strain = float(case["value"]) / float(GAUGE[case_name])
-            average_stress = _average_stress_component(frame, case_name)
-            if average_stress is None:
-                effective = abs(reaction) / max(float(AREA[case_name]) * abs(strain), 1e-12)
-                source = "reference_node_reaction"
-            else:
-                effective = abs(average_stress) / max(abs(strain), 1e-12)
-                source = "volume_average_stress"
+            applied_macro_strain = float(
+                case.get(
+                    "macro_strain",
+                    float(case["value"]) / float(GAUGE[case_name]),
+                )
+            )
+            average_stress, average_strain, averaging_method, averaging_warning = (
+                _average_stress_and_strain(frame)
+            )
+            index = CASE_COMPONENT_INDEX[case_name]
+            selected_strain = float(average_strain[index])
+            if abs(selected_strain) <= 1.0e-15:
+                raise RuntimeError("selected average strain is zero for " + case_name)
+            component_ratio = float(average_stress[index]) / selected_strain
             row.update({{
                 "status": "ok",
                 "reaction": reaction,
-                "average_stress": average_stress,
-                "effective_source": source,
-                "effective_modulus_mpa": effective,
+                "applied_macro_strain": applied_macro_strain,
+                "average_stress_components_mpa": dict(zip(STRESS_LABELS, average_stress)),
+                "average_strain_components": dict(zip(STRAIN_LABELS, average_strain)),
+                "averaging_method": averaging_method,
+                "averaging_warning": averaging_warning,
+                "constrained_component_ratio_mpa": component_ratio,
+                "effective_modulus_mpa_deprecated": component_ratio,
+                "effective_modulus_mpa": component_ratio,
             }})
         except Exception as exc:
             row.update({{
@@ -1298,9 +1678,25 @@ for case_name, case in LOAD_CASES.items():
 csv_path = os.path.join(JOB_DIR, "rve_effective_stiffness.csv")
 json_path = os.path.join(JOB_DIR, "rve_effective_stiffness.json")
 with open(csv_path, "w") as handle:
-    writer = csv.DictWriter(handle, fieldnames=["case", "strain_component", "odb_path", "status", "reaction", "average_stress", "effective_source", "applied_jump", "effective_modulus_mpa", "close_warning", "extraction_error"])
+    fieldnames = [
+        "case", "strain_component", "odb_path", "status", "reaction",
+        "applied_jump", "applied_macro_strain",
+        "average_stress_components_mpa", "average_strain_components",
+        "averaging_method", "averaging_warning", "constrained_component_ratio_mpa",
+        "effective_modulus_mpa_deprecated", "effective_modulus_mpa",
+        "close_warning", "extraction_error",
+    ]
+    writer = csv.DictWriter(handle, fieldnames=fieldnames)
     writer.writeheader()
-    writer.writerows(rows)
+    for row in rows:
+        csv_row = dict(row)
+        csv_row["average_stress_components_mpa"] = json.dumps(
+            csv_row["average_stress_components_mpa"], sort_keys=True
+        )
+        csv_row["average_strain_components"] = json.dumps(
+            csv_row["average_strain_components"], sort_keys=True
+        )
+        writer.writerow(csv_row)
 with open(json_path, "w") as handle:
     json.dump({{"rows": rows}}, handle, indent=2)
 '''
@@ -1320,8 +1716,10 @@ def run_micro_rve_pbc_homogenization(
             "status": "abaqus_bat_not_found",
             "started_at": started,
             "finished_at": datetime.now().isoformat(timespec="seconds"),
+            "boundary_condition_type": "periodic_displacement_equations",
             "job_statuses": job_statuses,
             "homogenized_properties": {},
+            "quality_gates": {"material_card_ready": False},
         }
         _write_pbc_summary(run_dir, job_dir, summary)
         return summary
@@ -1361,17 +1759,58 @@ def run_micro_rve_pbc_homogenization(
         extraction_status = "smapython_not_found"
 
     rows = _load_pbc_rows(job_dir / "rve_effective_stiffness.json")
-    homogenized = _pbc_rows_to_properties(rows)
-    status = "completed" if job_statuses and all(item["status"] == "completed" for item in job_statuses) and homogenized else "incomplete"
+    constitutive: dict[str, Any] = {}
+    data_error = ""
+    try:
+        constitutive = assemble_homogenized_stiffness(rows)
+    except HomogenizationDataError as exc:
+        data_error = str(exc)
+
+    quality_gates = constitutive.get(
+        "quality_gates", {"material_card_ready": False}
+    )
+    candidate_constants = constitutive.get("engineering_constants", {})
+    homogenized = (
+        {
+            key: float(candidate_constants[key])
+            for key in ENGINEERING_CONSTANT_KEYS
+            if key in candidate_constants
+        }
+        if quality_gates.get("material_card_ready", False)
+        else {}
+    )
+    jobs_completed = bool(job_statuses) and all(
+        item["status"] == "completed" for item in job_statuses
+    )
+    if not jobs_completed or extraction_status != "completed":
+        status = "incomplete"
+    elif data_error:
+        status = "invalid_homogenization_data"
+    elif quality_gates.get("material_card_ready", False):
+        status = "completed"
+    else:
+        status = "completed_quality_gate_failed"
     summary = {
         "status": status,
         "started_at": started,
         "finished_at": datetime.now().isoformat(timespec="seconds"),
+        "boundary_condition_type": "periodic_displacement_equations",
+        "boundary_condition_note": (
+            "Opposite faces, edges, and corners are linked by independent periodic "
+            "displacement equations and three macroscopic jump nodes."
+        ),
         "extraction_status": extraction_status,
         "job_statuses": job_statuses,
         "rows": rows,
+        "homogenization_data_error": data_error,
+        "constitutive_reconstruction": constitutive,
+        "quality_gates": quality_gates,
+        "candidate_engineering_constants": candidate_constants,
         "homogenized_properties": homogenized,
-        "comparison": _compare_effective_properties(compute_effective_ud_properties(config), homogenized),
+        "comparison": _compare_effective_properties(
+            compute_effective_ud_properties(config),
+            homogenized or candidate_constants,
+        ),
     }
     _write_pbc_summary(run_dir, job_dir, summary)
     return summary
@@ -1394,15 +1833,20 @@ def _load_pbc_rows(path: Path) -> list[dict[str, Any]]:
 
 
 def _pbc_rows_to_properties(rows: list[dict[str, Any]]) -> dict[str, float]:
-    mapping = {"EXX": "E1", "EYY": "E2", "EZZ": "E3", "GXY": "G12", "GXZ": "G13", "GYZ": "G23"}
-    props: dict[str, float] = {}
-    for row in rows:
-        case_name = str(row.get("case", "")).upper()
-        target = mapping.get(case_name)
-        value = _try_float(row.get("effective_modulus_mpa"))
-        if target and value is not None and value > 0:
-            props[target] = float(value)
-    return props
+    """Compatibility wrapper returning only quality-gated engineering constants."""
+
+    try:
+        reconstruction = assemble_homogenized_stiffness(rows)
+    except HomogenizationDataError:
+        return {}
+    if not reconstruction["quality_gates"]["material_card_ready"]:
+        return {}
+    constants = reconstruction["engineering_constants"]
+    return {
+        key: float(constants[key])
+        for key in ENGINEERING_CONSTANT_KEYS
+        if key in constants
+    }
 
 
 def _compare_effective_properties(estimated: dict[str, float], homogenized: dict[str, float]) -> dict[str, dict[str, float]]:
@@ -1421,9 +1865,13 @@ def _compare_effective_properties(estimated: dict[str, float], homogenized: dict
 
 def _merge_homogenized_properties(estimated: dict[str, float], homogenized: dict[str, float]) -> dict[str, float]:
     merged = dict(estimated)
-    for key in ("E1", "E2", "E3", "G12", "G13", "G23"):
-        if key in homogenized and homogenized[key] > 0:
-            merged[key] = float(homogenized[key])
+    for key in ENGINEERING_CONSTANT_KEYS:
+        value = _try_float(homogenized.get(key))
+        if value is None:
+            continue
+        if key.startswith(("E", "G")) and value <= 0.0:
+            continue
+        merged[key] = value
     return merged
 
 
@@ -1599,19 +2047,12 @@ instance = assembly.Instance(name='PlateWithHole3D-1', part=part, dependent=ON)
 tol = max(MESH_SIZE, THICKNESS) * 0.25
 left_faces = instance.faces.getByBoundingBox(xMin=-half_l - tol, xMax=-half_l + tol)
 right_faces = instance.faces.getByBoundingBox(xMin=half_l - tol, xMax=half_l + tol)
-anchor_vertices = instance.vertices.getByBoundingBox(
-    xMin=-half_l - tol, xMax=-half_l + tol,
-    yMin=-half_w - tol, yMax=-half_w + tol,
-    zMin=-tol, zMax=tol,
-)
 assembly.Set(faces=left_faces, name='BC_XMIN_FACE')
 assembly.Set(faces=right_faces, name='LOAD_XMAX_FACE')
-assembly.Set(vertices=anchor_vertices, name='ANCHOR_VERTEX')
 assembly.Surface(side1Faces=right_faces, name='PULL_SURFACE')
 
 model.StaticStep(name='Tension', previous='Initial', nlgeom=OFF)
-model.DisplacementBC(name='Fix_X_at_left_face', createStepName='Initial', region=assembly.sets['BC_XMIN_FACE'], u1=0.0, u2=UNSET, u3=UNSET)
-model.DisplacementBC(name='Anchor_YZ', createStepName='Initial', region=assembly.sets['ANCHOR_VERTEX'], u1=UNSET, u2=0.0, u3=0.0)
+model.DisplacementBC(name='Fix_left_face', createStepName='Initial', region=assembly.sets['BC_XMIN_FACE'], u1=0.0, u2=0.0, u3=0.0)
 model.DisplacementBC(name='Pull_right_face', createStepName='Tension', region=assembly.sets['LOAD_XMAX_FACE'], u1=APPLIED_DISPLACEMENT, u2=UNSET, u3=UNSET)
 model.fieldOutputRequests['F-Output-1'].setValues(variables=('S', 'E', 'LE', 'U', 'RF'))
 model.HistoryOutputRequest(name='RightFaceReaction', createStepName='Tension', variables=('RF1',), region=assembly.sets['LOAD_XMAX_FACE'])
@@ -1654,6 +2095,8 @@ import os
 
 WORKDIR = r"{run_dir.resolve()}"
 JOB_NAME = "{job_name}"
+HOLE_RADIUS = {config.hole_radius!r}
+MESH_SIZE = {config.mesh_size!r}
 odb_path = os.path.join(WORKDIR, JOB_NAME + '.odb')
 odb = openOdb(odb_path, readOnly=True)
 step = odb.steps[odb.steps.keys()[-1]]
@@ -1662,26 +2105,62 @@ summary = {{'job_name': JOB_NAME, 'odb_path': odb_path, 'step': step.name, 'fram
 
 if 'S' in frame.fieldOutputs:
     values = frame.fieldOutputs['S'].values
-    mises = [v.mises for v in values if hasattr(v, 'mises')]
+    mises = [float(v.mises) for v in values if hasattr(v, 'mises')]
     summary['max_mises'] = max(mises) if mises else None
+    instance_names = odb.rootAssembly.instances.keys()
+    if instance_names:
+        instance = odb.rootAssembly.instances[instance_names[0]]
+        coordinates = {{node.label: node.coordinates for node in instance.nodes}}
+        near_hole_labels = set()
+        window = max(2.0 * HOLE_RADIUS, 2.0 * MESH_SIZE)
+        for element in instance.elements:
+            xs = [coordinates[label][0] for label in element.connectivity]
+            centroid_x = sum(xs) / float(len(xs))
+            if abs(centroid_x) <= window:
+                near_hole_labels.add(element.label)
+        near_hole_mises = [
+            float(value.mises) for value in values
+            if hasattr(value, 'mises') and value.elementLabel in near_hole_labels
+        ]
+        summary['max_mises_near_hole_mpa'] = (
+            max(near_hole_mises) if near_hole_mises else None
+        )
 if 'U' in frame.fieldOutputs:
     values = frame.fieldOutputs['U'].values
-    mags = [sum(x*x for x in v.data) ** 0.5 for v in values]
+    mags = [float(sum(x*x for x in v.data) ** 0.5) for v in values]
     summary['max_displacement'] = max(mags) if mags else None
+    axial = [float(abs(v.data[0])) for v in values if len(v.data) > 0]
+    summary['max_axial_displacement'] = max(axial) if axial else None
 if 'RF' in frame.fieldOutputs:
-    values = frame.fieldOutputs['RF'].values
-    rf1 = [v.data[0] for v in values if len(v.data) > 0]
+    reaction_region = None
+    for region_name in odb.rootAssembly.nodeSets.keys():
+        if region_name.upper() == 'LOAD_XMAX_FACE':
+            reaction_region = odb.rootAssembly.nodeSets[region_name]
+            summary['reaction_region'] = region_name
+            break
+    if reaction_region is not None:
+        values = frame.fieldOutputs['RF'].getSubset(region=reaction_region).values
+        summary['reaction_averaging_scope'] = 'right_loading_face'
+    else:
+        values = frame.fieldOutputs['RF'].values
+        summary['reaction_averaging_scope'] = 'all_nodes_fallback'
+        summary['reaction_warning'] = 'LOAD_XMAX_FACE node set was not found in the ODB.'
+    rf1 = [float(v.data[0]) for v in values if len(v.data) > 0]
     summary['sum_rf1'] = sum(rf1) if rf1 else None
+    summary['reaction_force_x_magnitude'] = (
+        abs(summary['sum_rf1']) if summary['sum_rf1'] is not None else None
+    )
 
 summary['max_mises_mpa'] = summary.get('max_mises')
 json_path = os.path.join(WORKDIR, 'plate_odb_summary.json')
 csv_path = os.path.join(WORKDIR, 'plate_odb_summary.csv')
 abaqus_json_path = os.path.join(WORKDIR, 'abaqus', 'plate_results.json')
 abaqus_csv_path = os.path.join(WORKDIR, 'abaqus', 'plate_results.csv')
+json_payload = json.dumps(summary, indent=2)
 with open(json_path, 'w') as handle:
-    json.dump(summary, handle, indent=2)
+    handle.write(json_payload)
 with open(abaqus_json_path, 'w') as handle:
-    json.dump(summary, handle, indent=2)
+    handle.write(json_payload)
 with open(csv_path, 'w') as handle:
     writer = csv.DictWriter(handle, fieldnames=sorted(summary.keys()))
     writer.writeheader()
@@ -1780,6 +2259,20 @@ def write_dataset_row(
     if pbc_summary:
         row["pbc_homogenization_status"] = pbc_summary.get("status")
         row["pbc_homogenization_summary"] = str(path.parent / "rve_homogenization_summary.json")
+        training_quality = pbc_summary.get("training_quality", {})
+        if isinstance(training_quality, dict):
+            gates = training_quality.get("quality_gates", {})
+            periodicity = training_quality.get("periodic_phase_map", {})
+            row["rve_fidelity_level"] = training_quality.get("fidelity_level")
+            row["rve_pilot_training_label_ready"] = gates.get(
+                "pilot_training_label_ready"
+            )
+            row["rve_production_training_label_ready"] = gates.get(
+                "production_training_label_ready"
+            )
+            row["rve_periodic_phase_mismatch_ratio"] = periodicity.get(
+                "maximum_mismatch_ratio"
+            )
     row.update(estimates)
     row.update(micro_metrics)
     with path.open("w", encoding="utf-8", newline="") as handle:
@@ -1914,23 +2407,60 @@ def _markdown_report(manifest: dict[str, Any]) -> str:
     plate_results = manifest.get("plate_results") if isinstance(manifest.get("plate_results"), dict) else {}
     pbc_summary = manifest.get("pbc_homogenization") if isinstance(manifest.get("pbc_homogenization"), dict) else {}
     pbc_props = pbc_summary.get("homogenized_properties", {}) if isinstance(pbc_summary, dict) else {}
-    if pbc_props:
-        pbc_lines = ["## Micro RVE Abaqus Homogenization", "", f"- Status: `{pbc_summary.get('status')}`", ""]
-        pbc_lines.append("| Constant | Abaqus homogenized | Estimated | Relative diff |")
+    candidate_props = pbc_summary.get("candidate_engineering_constants", {}) if isinstance(pbc_summary, dict) else {}
+    reconstruction = pbc_summary.get("constitutive_reconstruction", {}) if isinstance(pbc_summary, dict) else {}
+    reconstruction_metrics = reconstruction.get("quality_metrics", {}) if isinstance(reconstruction, dict) else {}
+    if pbc_summary:
+        pbc_lines = [
+            "## Micro RVE Abaqus Homogenization",
+            "",
+            f"- Status: `{pbc_summary.get('status')}`",
+            f"- Boundary condition: `{pbc_summary.get('boundary_condition_type', 'unknown')}`",
+            f"- Averaging: `{', '.join(reconstruction.get('averaging_methods', [])) if isinstance(reconstruction, dict) else 'unknown'}`",
+            f"- Reciprocity symmetry error: `{reconstruction_metrics.get('symmetry_error_ratio')}`",
+            f"- Normal-shear coupling ratio: `{reconstruction_metrics.get('normal_shear_coupling_ratio')}`",
+            f"- Abaqus engineering-constants card ready: `{pbc_summary.get('quality_gates', {}).get('material_card_ready', False)}`",
+            "",
+        ]
+        displayed_props = pbc_props or candidate_props
+        pbc_lines.append("| Constant | Reconstructed candidate | Estimated | Relative diff |")
         pbc_lines.append("|---|---:|---:|---:|")
         comparison = pbc_summary.get("comparison", {}) if isinstance(pbc_summary.get("comparison"), dict) else {}
-        for key in ("E1", "E2", "E3", "G12", "G13", "G23"):
-            if key in pbc_props:
+        for key in ENGINEERING_CONSTANT_KEYS:
+            if key in displayed_props:
                 item = comparison.get(key, {}) if isinstance(comparison.get(key), dict) else {}
                 pbc_lines.append(
-                    f"| {key} | {float(pbc_props[key]):.3f} | {float(item.get('estimated', props.get(key, 0.0))):.3f} | {float(item.get('relative_difference', 0.0)):.3%} |"
+                    f"| {key} | {float(displayed_props[key]):.6g} | {float(item.get('estimated', props.get(key, 0.0))):.6g} | {float(item.get('relative_difference', 0.0)):.3%} |"
                 )
         pbc_section = "\n".join(pbc_lines)
     else:
         pbc_section = f"""## Micro RVE Abaqus Homogenization
 
 - Status: `{pbc_summary.get('status', 'not_run') if isinstance(pbc_summary, dict) else 'not_run'}`
-- The six PBC micro-RVE jobs have not produced homogenized stiffness values yet.
+- The six periodic micro-RVE jobs have not produced a quality-gated constitutive tensor yet.
+"""
+    rve_quality = manifest.get("rve_training_quality", {})
+    quality_gates = rve_quality.get("quality_gates", {}) if isinstance(rve_quality, dict) else {}
+    phase_fractions = rve_quality.get("phase_fractions", {}) if isinstance(rve_quality, dict) else {}
+    periodicity = rve_quality.get("periodic_phase_map", {}) if isinstance(rve_quality, dict) else {}
+    resolution = rve_quality.get("resolution", {}) if isinstance(rve_quality, dict) else {}
+    warning_lines = "\n".join(
+        f"- {item}" for item in rve_quality.get("warnings", [])
+    ) or "- None"
+    quality_section = f"""## RVE label evidence level
+
+- Fidelity level: `{rve_quality.get('fidelity_level', 'unknown')}`
+- Pilot training label ready: `{quality_gates.get('pilot_training_label_ready', False)}`
+- Production training label ready: `{quality_gates.get('production_training_label_ready', False)}`
+- Fiber / interphase / matrix fractions: `{phase_fractions.get('fiber')}` / `{phase_fractions.get('interphase')}` / `{phase_fractions.get('matrix')}`
+- Maximum opposing-layer phase mismatch: `{periodicity.get('maximum_mismatch_ratio')}`
+- Fiber diameter in transverse voxels: `{resolution.get('fiber_diameter_cells_transverse')}`
+- Mesh convergence verified: `{quality_gates.get('mesh_convergence_verified', False)}`
+- Experimental validation verified: `{quality_gates.get('experimental_validation_verified', False)}`
+
+Warnings:
+
+{warning_lines}
 """
     if plate_results:
         plate_results_section = f"""
@@ -1954,11 +2484,11 @@ def _markdown_report(manifest: dict[str, Any]) -> str:
 
 ## Purpose
 
-This run builds a first usable composite workflow:
+This run builds a traceable composite workflow:
 
-micro-scale Fiber/Interface/Matrix voxel RVE -> phase-map ML input -> current effective-property label interface -> Abaqus 3D plate-with-hole validation model -> result extraction dataset row.
+micro-scale Fiber/Interphase/Matrix voxel RVE -> strict periodic Abaqus homogenization -> quality-gated constitutive tensor -> phase-map ML input -> Abaqus 3D plate-with-hole validation model -> result extraction dataset row.
 
-The RVE is not only an equivalent material placeholder. It is generated as a real Abaqus voxel model with separate element sets for fiber, interface and matrix phases. The effective constants in this MVP are the first label channel used to map microstructure to macro validation; they can be replaced by an Abaqus RVE/PBC solve without changing the downstream ML and plate-validation pipeline.
+The RVE is generated as an explicit Abaqus voxel model with separate element sets. Estimated micromechanics values remain a fallback only. Abaqus-derived engineering constants replace them only after the reconstructed 6x6 tensor passes reciprocity, positive-definiteness, conditioning and orthotropic-coupling gates.
 
 ## Micro model
 
@@ -1994,6 +2524,7 @@ The RVE is not only an equivalent material placeholder. It is generated as a rea
 - Nominal axial stress estimate: `{est['nominal_axial_stress_mpa']:.3f} MPa`
 - Max near-hole stress estimate: `{est['max_stress_near_hole_estimate_mpa']:.3f} MPa`
 {pbc_section}
+{quality_section}
 {plate_results_section}
 
 ## Generated files
@@ -2037,5 +2568,5 @@ This case produces both image-like microstructure inputs and tabular engineering
 
 `phase_map + constituent properties + geometry + load -> effective constants / plate stress concentration / failure or allowable load`
 
-The current workflow uses a fast micromechanics estimate for the first label and now also generates six Abaqus PBC load cases. When those ODBs are solved, the postprocess script can replace the estimated labels with RVE-derived stiffness data while keeping the same phase-map, effective-property and Abaqus mapping interface.
+The workflow keeps fast micromechanics estimates as a transparent fallback. Solved RVE labels are admitted only after numerical quality gates; pilot labels still require mesh convergence and external experimental or literature validation before they are production evidence.
 """

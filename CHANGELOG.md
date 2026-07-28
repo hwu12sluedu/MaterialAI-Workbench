@@ -2,6 +2,56 @@
 
 ## Unreleased
 
+## 0.4.0 - 2026-07-28
+
+### Added
+
+- Governed ingestion for the public 62-sample CFRP experimental benchmark, including explicit source-license acceptance, official metadata checks, SHA-256 verification and immutable workspace storage.
+- Stable normalized columns, target-specific missing-value handling, duplicate reporting and leave-one-material-type-out split manifests.
+- `materialai-cfrp-data` CLI plus Chinese data-governance tutorial, data card and API documentation.
+- Leakage-resistant CFRP Mean/Ridge/Random Forest/SVR baselines with fixed material-type folds, nested group-residual intervals, OOF evidence tables, model cards and a Chinese report.
+- `materialai-cfrp-baseline` CLI and a documented `baseline_completed` benchmark status that does not overstate paper reproduction.
+- Validation-protocol audit comparing material-group holdout and row LOOCV on raw and exactly deduplicated CFRP views, with per-sample duplicate-leakage evidence.
+- `materialai-cfrp-validation-audit` CLI, protocol-sensitivity figures, Chinese report and learning/API documentation.
+- Leakage-resistant nested material-group hyperparameter selection for Mean, Ridge, Random Forest, SVR and MLP, including complete candidate evidence, outer OOF metrics and calibrated intervals.
+- `materialai-cfrp-nested-models` CLI plus Chinese source-learning and API documentation with honest small-data neural-network results.
+- Convergence-warning evidence across selected inner fits, outer retraining and full-data models so unstable MLP fits cannot pass silently into deployment.
+- Geometrically periodic random SVE generation, explicit two-phase Abaqus meshes and six-loadcase ODB homogenization labels.
+- Resumable 16/24/32/48 mesh-convergence studies with representative-protocol evidence scopes.
+- Resumable multi-seed SVE studies with Student t 95% confidence intervals, governed label promotion and consolidated machine-learning datasets.
+- `materialai-periodic-sve`, `materialai-periodic-sve-abaqus`, `materialai-periodic-sve-convergence` and `materialai-periodic-sve-statistics` CLIs with Chinese learning and API documentation.
+- Published Ye/Wang 2017 periodic-RVE benchmark reproduction with six numerical comparisons, explicit axis mapping, evidence scopes and governed label promotion.
+- Real-Abaqus SVE parameter studies with Latin-hypercube design points, multiple stochastic realizations, design-group cross-validation, isolated challenge groups, prediction intervals and nine persisted surrogate models.
+- Paired surrogate/truth orthotropic material-card propagation through identical 3D plate-with-hole models, including positive-definite card projection, resumable ODB evidence and structural-response quality gates.
+- `materialai-rve-external-validation`, `materialai-sve-parameter-surrogate` and `materialai-sve-plate-propagation` CLIs, Streamlit stages and Chinese learning/API/evidence documentation.
+- A packaged `release_evidence.json` manifest and validation-first composite dashboard summarizing all three release quality gates.
+- A complete Chinese project-mastery and interview guide covering the physics, data split, source map, honest claims and demonstration sequence.
+
+### Changed
+
+- Composite benchmark provenance now records the dataset DOI, version, license, expected filename and source hash without claiming that Workbench models have already reproduced the paper metrics.
+- The composite client now opens on a bounded release-evidence overview before exposing research controls and the earlier single-RVE pilot.
+- Streamlit components use the current width API throughout the client, removing the deprecated `use_container_width` path.
+
+### Fixed
+
+- SVE plate propagation now creates the legacy Abaqus postprocess output directory and recovers a complete existing ODB summary after a postprocess-only interruption instead of rerunning the solved Job.
+- The Streamlit client no longer relies on Python 3.12-only relaxed f-string syntax, restoring source compatibility with the declared Python 3.10 and 3.11 runtimes.
+
+### Release evidence
+
+- 6 real Abaqus Jobs reproduce the Ye/Wang periodic-RVE benchmark with a maximum modulus relative error of `1.121%`.
+- 14 random SVE specimens produce 84 real Abaqus Jobs; all 9 targets beat the grouped-mean baseline in design-group cross-validation.
+- 4 paired plate-with-hole Jobs propagate surrogate and truth material cards, with a maximum hole-edge stress difference of `2.818%`.
+- The clean Python 3.11 Windows build is smoke-tested outside Conda and the source tree.
+
+### Release boundaries
+
+- The validated composite scope is bounded linear elasticity, not damage, debonding, fracture or ultimate-load prediction.
+- The isolated challenge set contains only two nearby stochastic realizations; negative challenge-set `R2` values are retained and reported.
+- External language models create constrained, reviewable plans. They cannot execute arbitrary scripts or submit Abaqus Jobs without explicit user confirmation.
+- Abaqus, its solver runtime and licenses are not distributed with this project.
+
 ## 0.4.0-alpha.1 - 2026-07-17
 
 ### Added

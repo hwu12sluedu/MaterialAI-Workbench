@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "benchmarks": [
+    {
+      "benchmark_id": "ye_wang_2017_boron_aluminum_square_vf047",
+      "title": "A simple Python code for computing effective properties of 2D and 3D representative volume element under periodic boundary conditions",
+      "authors": [
+        "Fan Ye",
+        "Hu Wang"
+      ],
+      "year": 2017,
+      "source_kind": "arXiv preprint",
+      "arxiv_id": "1703.03930",
+      "url": "https://arxiv.org/abs/1703.03930",
+      "pdf_url": "https://arxiv.org/pdf/1703.03930",
+      "evidence_location": "Table 1 and Table 3, pages 5 and 19 in the PDF",
+      "geometry": {
+        "family": "unidirectional_continuous_circular_fiber",
+        "packing": "square",
+        "cell": "unit_cube",
+        "fiber_location": "one circular fiber per periodic cell",
+        "fiber_volume_fraction": 0.47,
+        "principal_fiber_axis_in_source": "3"
+      },
+      "constituents_mpa": {
+        "fiber_e": 379300.0,
+        "fiber_nu": 0.1,
+        "matrix_e": 68300.0,
+        "matrix_nu": 0.3
+      },
+      "source_protocol": {
+        "macro_strain": 0.0001,
+        "mesh_size": 0.05,
+        "element_type": "C3D20",
+        "boundary_condition": "periodic",
+        "homogenization": "volume-averaged stress and strain"
+      },
+      "reported_effective_properties": {
+        "fiber_axis_youngs_modulus_mpa": 213000.0,
+        "transverse_youngs_modulus_mpa": 143000.0,
+        "longitudinal_shear_modulus_mpa": 53800.0,
+        "transverse_shear_modulus_mpa": 45400.0,
+        "fiber_loading_poisson_ratio": 0.194,
+        "transverse_plane_poisson_ratio": 0.256
+      },
+      "comparison_mapping_to_workbench": {
+        "fiber_axis_youngs_modulus_mpa": "E1",
+        "transverse_youngs_modulus_mpa": "mean(E2,E3)",
+        "longitudinal_shear_modulus_mpa": "mean(G12,G13)",
+        "transverse_shear_modulus_mpa": "G23",
+        "fiber_loading_poisson_ratio": "mean(nu12,nu13)",
+        "transverse_plane_poisson_ratio": "nu23"
+      },
+      "claim_boundary": "This benchmark verifies the periodic homogenization solver protocol for a matching two-phase circular-fiber material family. It does not experimentally validate another constituent system or nonlinear failure behavior."
+    }
+  ]
+}
